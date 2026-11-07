@@ -80,7 +80,10 @@ public class SceneConfig {
         }
         return Arrays.stream(retryIntervals.split(","))
                 .map(String::trim)
-                .map(Integer::parseInt)
+                .map(s -> {
+                    long ms = com.retry.platform.client.util.DurationParser.parseDurationMs(s, 60_000L);
+                    return ms <= 0 ? 0 : (int) Math.max(1L, (ms + 59_999L) / 60_000L);
+                })
                 .collect(Collectors.toList());
     }
 

@@ -106,6 +106,8 @@ public class LocalRetryExecutor {
         } catch (Exception e) {
             log.error("[LocalRetryExecutor] Exception in slim message path: taskId={}", taskId, e);
             rollbackToPending(taskId, e.getMessage());
+        } finally {
+            org.slf4j.MDC.remove("traceId");
         }
     }
 
@@ -123,6 +125,8 @@ public class LocalRetryExecutor {
         } catch (Exception e) {
             log.error("[LocalRetryExecutor] Exception in fat message path: taskId={}", payload.getTaskId(), e);
             rollbackToPending(payload.getTaskId(), e.getMessage());
+        } finally {
+            org.slf4j.MDC.remove("traceId");
         }
     }
 
@@ -148,6 +152,9 @@ public class LocalRetryExecutor {
         }
 
         // 2. 构建重试上下文（包含业务入参 Map）
+        if (payload.getTraceId() != null && !payload.getTraceId().trim().isEmpty()) {
+            org.slf4j.MDC.put("traceId", payload.getTraceId().trim());
+        }
         RetryContext context = buildContextFromPayload(payload);
 
         // 3. 定位 Hook Bean（优先类名查，次选 Spring 容器类型匹配）
@@ -401,6 +408,18 @@ public class LocalRetryExecutor {
             currentCount = 1;
         }
 
+        // 0. 最大重试总时长（TTL）拦截：超过 maxRetryDuration 秒直接标记 FAILED
+        Integer maxRetryDuration = payload.getMaxRetryDuration();
+        if (maxRetryDuration != null && maxRetryDuration > 0 && payload.getCreateTimeMs() != null) {
+            long elapsedMs = System.currentTimeMillis() - payload.getCreateTimeMs();
+            if (elapsedMs >= maxRetryDuration * 1000L) {
+                log.warn("[LocalRetryExecutor] Exceeded max retry duration ({}ms >= {}s). Marking FAILED. taskId={}",
+                        elapsedMs, maxRetryDuration, taskId);
+                markFailed(taskId, "Exceeded max retry duration limit (" + maxRetryDuration + "s)");
+                return;
+            }
+        }
+
         // 1. 重试上限拦截：超出最大次数直接标记终态 FAILED
         Integer maxRetryCount = payload.getMaxRetryCount();
         if (maxRetryCount != null && maxRetryCount > 0 && currentCount >= maxRetryCount) {
@@ -420,7 +439,11 @@ public class LocalRetryExecutor {
         // 4. 打包胖消息重新投递到延时队列
         RetryMessagePayload nextPayload = clonePayloadWithNewCount(payload, newRetryCount);
         if (retryMessageProducer != null) {
-            retryMessageProducer.sendDelayMessageWithPayload(nextPayload, delayMs);
+            if (nextPayload.getQueueName() != null && !nextPayload.getQueueName().trim().isEmpty()) {
+                retryMessageProducer.sendDelayMessageToQueue(nextPayload.getQueueName().trim(), nextPayload, delayMs);
+            } else {
+                retryMessageProducer.sendDelayMessageWithPayload(nextPayload, delayMs);
+            }
             log.info("[LocalRetryExecutor] Scheduled next retry: taskId={}, nextRetryCount={}, targetStatus={}, delayMs={}", 
                     taskId, newRetryCount, targetStatus, delayMs);
         } else {
@@ -447,6 +470,11 @@ public class LocalRetryExecutor {
                 .retryIntervals(payload.getRetryIntervals())
                 .retryCount(newRetryCount)
                 .maxRetryCount(payload.getMaxRetryCount())
+                .queueName(payload.getQueueName())
+                .traceId(payload.getTraceId())
+                .jitterFactor(payload.getJitterFactor())
+                .maxRetryDuration(payload.getMaxRetryDuration())
+                .createTimeMs(payload.getCreateTimeMs() != null ? payload.getCreateTimeMs() : System.currentTimeMillis())
                 .build();
     }
 
@@ -702,6 +730,13 @@ public class LocalRetryExecutor {
                 .retryIntervals(task.getRetryIntervals())
                 .retryCount(task.getRetryCount())
                 .maxRetryCount(task.getMaxRetryCount())
+                .queueName(task.getQueueName())
+                .traceId(task.getTraceId())
+                .jitterFactor(task.getJitterFactor())
+                .maxRetryDuration(task.getMaxRetryDuration())
+                .createTimeMs(task.getCreateTime() != null
+                        ? task.getCreateTime().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        : System.currentTimeMillis())
                 .build();
     }
 
@@ -734,8 +769,11 @@ public class LocalRetryExecutor {
                 String[] split = intervals.split(",");
                 int idx = Math.min(Math.max(0, retryCount - 1), split.length - 1);
                 try {
-                    int minutes = Integer.parseInt(split[idx].trim());
-                    delayMs = minutes * 60_000L;
+                    long parsedMs = com.retry.platform.client.util.DurationParser.parseDurationMs(split[idx], -1L);
+                    if (parsedMs < 0L) {
+                        throw new NumberFormatException("Invalid duration: " + split[idx]);
+                    }
+                    delayMs = parsedMs;
                 } catch (NumberFormatException e) {
                     log.error("[LocalRetryExecutor] Invalid retryIntervals value '{}' at index {}, must be integer minutes. " +
                             "Falling back to 1 min. taskId={}", split[idx].trim(), idx, payload.getTaskId());
@@ -748,7 +786,7 @@ public class LocalRetryExecutor {
         if (delayMs < 200L) {
             delayMs = 200L;
         }
-        return delayMs;
+        return com.retry.platform.client.util.DurationParser.applyJitter(delayMs, payload.getJitterFactor(), 200L);
     }
 
     private RetryContext buildContextFromPayload(RetryMessagePayload payload) {
@@ -770,6 +808,7 @@ public class LocalRetryExecutor {
                 .methodClass(payload.getMethodClass())
                 .methodName(payload.getMethodName())
                 .methodParamsJson(payload.getMethodParams())
+                .traceId(payload.getTraceId())
                 .methodParamTypes(payload.getMethodParamTypes())
                 .build();
     }

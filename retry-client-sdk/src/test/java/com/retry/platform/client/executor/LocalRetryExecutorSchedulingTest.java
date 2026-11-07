@@ -165,4 +165,46 @@ class LocalRetryExecutorSchedulingTest {
         // 0 → 归一为1 → 下一轮 2
         assertEquals(2, captor.getValue().getRetryCount());
     }
+
+    @Test
+    void customStrategySupportsUnitSuffixesAndJitter() {
+        RetryMessagePayload p = base().backoffStrategy("CUSTOM").retryIntervals("500ms,5s,2m").build();
+        assertEquals(500L, calcDelay(p, 1));
+        assertEquals(5_000L, calcDelay(p, 2));
+        assertEquals(120_000L, calcDelay(p, 3));
+
+        RetryMessagePayload withJitter = base().backoffStrategy("CUSTOM")
+                .retryIntervals("10s").jitterFactor(0.2d).build();
+        long d = calcDelay(withJitter, 1);
+        org.junit.jupiter.api.Assertions.assertTrue(d >= 8_000L && d <= 12_000L);
+    }
+
+    @Test
+    void scheduleNextMarksFailedWhenMaxRetryDurationExceeded() {
+        RetryMessagePayload p = base().retryCount(1).maxRetryCount(5)
+                .maxRetryDuration(10)
+                .createTimeMs(System.currentTimeMillis() - 15_000L)
+                .backoffStrategy("CUSTOM").retryIntervals("5s").build();
+
+        ReflectionTestUtils.invokeMethod(executor, "scheduleNext", p, "INIT");
+
+        verify(retryClient).markFailed(eq("T1"), anyString());
+        verify(producer, never()).sendDelayMessageWithPayload(any(), anyLong());
+    }
+
+    @Test
+    void scheduleNextRoutesToTargetQueueWhenQueueNameConfigured() {
+        RetryMessagePayload p = base().retryCount(1).maxRetryCount(4)
+                .queueName("order.retry.queue")
+                .traceId("TRACE-99")
+                .backoffStrategy("CUSTOM").retryIntervals("5s").build();
+
+        ReflectionTestUtils.invokeMethod(executor, "scheduleNext", p, "INIT");
+
+        org.mockito.ArgumentCaptor<RetryMessagePayload> captor =
+                org.mockito.ArgumentCaptor.forClass(RetryMessagePayload.class);
+        verify(producer).sendDelayMessageToQueue(eq("order.retry.queue"), captor.capture(), eq(5_000L));
+        assertEquals("TRACE-99", captor.getValue().getTraceId());
+        assertEquals("order.retry.queue", captor.getValue().getQueueName());
+    }
 }

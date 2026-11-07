@@ -276,7 +276,11 @@ public class SceneConfigServiceImpl implements SceneConfigService {
                 }
                 
                 try {
-                    int interval = Integer.parseInt(part);
+                    long parsedMs = com.retry.platform.client.util.DurationParser.parseDurationMs(part, -1L);
+                    if (parsedMs < 0L) {
+                        throw new NumberFormatException("Invalid interval: " + part);
+                    }
+                    long interval = parsedMs;
                     if (interval <= 0) {
                         return "Invalid value '" + interval + "' at position " + (i + 1) + " - must be positive";
                     }

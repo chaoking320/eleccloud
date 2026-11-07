@@ -339,7 +339,11 @@ public class DiagnosticController {
         int cumulativeMinutes = 0;
         for (int i = 0; i < intervals.length; i++) {
             try {
-                int minutes = Integer.parseInt(intervals[i].trim());
+                long parsedMs = com.retry.platform.client.util.DurationParser.parseDurationMs(intervals[i], -1L);
+                if (parsedMs < 0L) {
+                    throw new NumberFormatException("Invalid interval");
+                }
+                int minutes = (int) Math.max(0L, parsedMs / 60_000L);
                 cumulativeMinutes += minutes;
                 schedule.append("Retry ").append(i + 1)
                         .append(": after ").append(cumulativeMinutes).append(" minutes");

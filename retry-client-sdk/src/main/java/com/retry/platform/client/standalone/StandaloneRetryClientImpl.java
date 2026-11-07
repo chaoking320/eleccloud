@@ -104,7 +104,11 @@ public class StandaloneRetryClientImpl implements RetryClient {
         task.setBackoffStrategy(resolvedStrategy);
         task.setBackoffBase(resolvedBase);
         task.setRetryIntervals(resolvedIntervals);
-        task.setNextRetryTime(System.currentTimeMillis() + 60_000L);
+        task.setQueueName(request.getQueueName());
+        task.setTraceId(request.getTraceId());
+        task.setJitterFactor(request.getJitterFactor());
+        task.setMaxRetryDuration(request.getMaxRetryDuration());
+        task.setNextRetryTime(System.currentTimeMillis() + calculateBackoffDelayMs(task, 1));
 
         // 4. 写入本地 DB
         if (existing != null) {
@@ -195,8 +199,8 @@ public class StandaloneRetryClientImpl implements RetryClient {
             String[] split = intervals.split(",");
             int idx = Math.min(Math.max(0, nextRetryCount - 1), split.length - 1);
             try {
-                int minutes = Integer.parseInt(split[idx].trim());
-                return (long) minutes * 60_000L;
+                long parsedMs = com.retry.platform.client.util.DurationParser.parseDurationMs(split[idx], 60_000L);
+                return com.retry.platform.client.util.DurationParser.applyJitter(parsedMs, task.getJitterFactor(), 200L);
             } catch (Exception e) {
                 return 60_000L;
             }

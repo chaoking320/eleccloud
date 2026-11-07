@@ -66,6 +66,12 @@ class RetryableTaskAspectTest {
 
         @RetryableTask(sceneType = 1006, idempotentKey = "#orderId", preSubmit = true, localRetryTimes = 2, localIntervalMs = 5)
         public void preSubmitWithLocalRetry(String orderId) { }
+
+        @RetryableTask(sceneType = 1007, idempotentKey = "#orderId", excludeExceptions = {IllegalArgumentException.class})
+        public void postFailWithExclude(String orderId) { }
+
+        @RetryableTask(sceneType = 1008, idempotentKey = "#orderId", retryIfResult = "#result == false", retryIntervals = "5s,30s")
+        public boolean postFailWithResultPredicate(String orderId) { return false; }
     }
 
     static class DemoHook implements RetryHook {
@@ -300,5 +306,37 @@ class RetryableTaskAspectTest {
         // Pre-submit registered initially, then local retry recovered, task marked SUCCESS
         verify(retryClient).submit(any(RetryTaskRequest.class));
         verify(retryClient).markSuccess("T-L3");
+    }
+
+    @Test
+    void postFail_excludedExceptionIsRethrownWithoutSubmittingTask() throws Throwable {
+        RetryableTask anno = annotationOf("postFailWithExclude");
+        ProceedingJoinPoint pjp = pjpOf("postFailWithExclude", new Object[]{"ORD-EX"},
+                new IllegalArgumentException("bad param"));
+
+        assertThrows(IllegalArgumentException.class, () -> aspect.around(pjp, anno));
+        verify(retryClient, never()).submit(any());
+        verify(producer, never()).sendDelayMessage(anyString(), anyLong(), anyInt());
+    }
+
+    @Test
+    void postFail_retryIfResultSubmitsTaskWithUnitSuffixedIntervalAndTraceId() throws Throwable {
+        org.slf4j.MDC.put("traceId", "TRC-2026");
+        try {
+            RetryableTask anno = annotationOf("postFailWithResultPredicate");
+            ProceedingJoinPoint pjp = pjpOf("postFailWithResultPredicate", new Object[]{"ORD-RES"}, null);
+            when(pjp.proceed()).thenReturn(Boolean.FALSE);
+            when(retryClient.submit(any(RetryTaskRequest.class))).thenReturn("T-RES");
+
+            Object ret = aspect.around(pjp, anno);
+            assertEquals(Boolean.FALSE, ret);
+
+            ArgumentCaptor<RetryTaskRequest> captor = ArgumentCaptor.forClass(RetryTaskRequest.class);
+            verify(retryClient).submit(captor.capture());
+            assertEquals("TRC-2026", captor.getValue().getTraceId());
+            verify(producer).sendDelayMessage(eq("T-RES"), eq(5_000L), eq(1008));
+        } finally {
+            org.slf4j.MDC.remove("traceId");
+        }
     }
 }
