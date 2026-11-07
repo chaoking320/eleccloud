@@ -2,9 +2,11 @@ package com.retry.platform.client.aspect;
 
 import com.retry.platform.client.annotation.RetryableTask;
 import com.retry.platform.client.api.RetryClient;
+import com.retry.platform.client.config.RetryClientProperties;
 import com.retry.platform.client.dto.RetryTaskRequest;
 import com.retry.platform.client.hook.RetryHook;
 import com.retry.platform.client.strategy.BackoffType;
+import com.retry.platform.client.util.DurationParser;
 import com.retry.platform.client.util.JsonUtil;
 import com.retry.platform.client.util.ParameterExtractor;
 import lombok.extern.slf4j.Slf4j;
@@ -12,8 +14,12 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
+import org.springframework.expression.EvaluationContext;
+import org.springframework.expression.ExpressionParser;
+import org.springframework.expression.spel.standard.SpelExpressionParser;
+import org.springframework.expression.spel.support.StandardEvaluationContext;
 
 import java.util.Map;
 
@@ -33,11 +39,16 @@ public class RetryableTaskAspect {
 
     public static final ThreadLocal<Boolean> IN_RETRY_CONTEXT = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
+    private static final ExpressionParser SPEL_PARSER = new SpelExpressionParser();
+
     @Autowired
     private RetryClient retryClient;
 
     @Autowired(required = false)
     private com.retry.platform.client.mq.RetryMessageProducer retryMessageProducer;
+
+    @Autowired(required = false)
+    private RetryClientProperties clientProperties;
 
     @Around("@annotation(retryableTask)")
     public Object around(ProceedingJoinPoint pjp, RetryableTask retryableTask) throws Throwable {
@@ -80,11 +91,28 @@ public class RetryableTaskAspect {
         // Step 2: 执行原方法
         Throwable lastThrowable = null;
         boolean executedSuccessfully = false;
+        boolean matchedResultRetry = false;
         Object result = null;
         try {
             result = pjp.proceed();
-            executedSuccessfully = true;
+            if (shouldRetryOnResult(pjp, result, retryableTask)) {
+                matchedResultRetry = true;
+                lastThrowable = new IllegalStateException("Method return value matched retryIfResult: " + retryableTask.retryIfResult());
+            } else {
+                executedSuccessfully = true;
+            }
         } catch (Throwable e) {
+            if (!shouldRetryOnException(e, retryableTask)) {
+                log.info("[PRE_SUBMIT] Exception {} is excluded from retry. Cancelling pre-submitted taskId={} and rethrowing.",
+                        e.getClass().getSimpleName(), taskId);
+                if (taskId != null) {
+                    try {
+                        retryClient.cancel(taskId);
+                    } catch (Exception ignore) {
+                    }
+                }
+                throw e;
+            }
             lastThrowable = e;
         }
 
@@ -107,10 +135,28 @@ public class RetryableTaskAspect {
                     }
                     try {
                         result = pjp.proceed();
-                        executedSuccessfully = true;
-                        log.info("[PRE_SUBMIT][TwoTierRetry] Local fast retry succeeded at attempt {}/{}", attempt, localTimes);
-                        break;
+                        if (shouldRetryOnResult(pjp, result, retryableTask)) {
+                            matchedResultRetry = true;
+                            lastThrowable = new IllegalStateException("Method return value matched retryIfResult: " + retryableTask.retryIfResult());
+                            log.warn("[PRE_SUBMIT][TwoTierRetry] Local fast retry attempt {}/{} return value still matched retryIfResult",
+                                    attempt, localTimes);
+                        } else {
+                            executedSuccessfully = true;
+                            matchedResultRetry = false;
+                            log.info("[PRE_SUBMIT][TwoTierRetry] Local fast retry succeeded at attempt {}/{}", attempt, localTimes);
+                            break;
+                        }
                     } catch (Throwable retryEx) {
+                        if (!shouldRetryOnException(retryEx, retryableTask)) {
+                            if (taskId != null) {
+                                try {
+                                    retryClient.cancel(taskId);
+                                } catch (Exception ignore) {
+                                }
+                            }
+                            throw retryEx;
+                        }
+                        matchedResultRetry = false;
                         lastThrowable = retryEx;
                         log.warn("[PRE_SUBMIT][TwoTierRetry] Local fast retry attempt {}/{} failed: {}",
                                 attempt, localTimes, retryEx.getMessage());
@@ -146,8 +192,11 @@ public class RetryableTaskAspect {
             log.warn("[PRE_SUBMIT] Method execution failed after local retries. taskId={} will remain INIT for platform retry. Error: {}",
                     taskId, lastThrowable != null ? lastThrowable.getMessage() : "unknown");
 
-            if (retryableTask.throwException()) {
+            if (retryableTask.throwException() && !matchedResultRetry && lastThrowable != null) {
                 throw lastThrowable;
+            }
+            if (matchedResultRetry) {
+                return result;
             }
             return getDefaultReturnValue((MethodSignature) pjp.getSignature());
         }
@@ -160,9 +209,24 @@ public class RetryableTaskAspect {
      */
     private Object handlePostFailMode(ProceedingJoinPoint pjp, RetryableTask retryableTask) throws Throwable {
         Throwable lastThrowable = null;
+        Object lastResult = null;
+        boolean matchedResultRetry = false;
         try {
-            return pjp.proceed();
+            Object result = pjp.proceed();
+            if (shouldRetryOnResult(pjp, result, retryableTask)) {
+                matchedResultRetry = true;
+                lastResult = result;
+                lastThrowable = new IllegalStateException("Method return value matched retryIfResult: " + retryableTask.retryIfResult());
+                log.warn("[POST_FAIL] Initial method return value matched retryIfResult='{}'. Method: {}",
+                        retryableTask.retryIfResult(), pjp.getSignature().toLongString());
+            } else {
+                return result;
+            }
         } catch (Throwable e) {
+            if (!shouldRetryOnException(e, retryableTask)) {
+                log.debug("[POST_FAIL] Exception {} is excluded from retry. Rethrowing directly.", e.getClass().getSimpleName());
+                throw e;
+            }
             lastThrowable = e;
             log.warn("[POST_FAIL] Initial method execution failed. Method: {}, Error: {}",
                     pjp.getSignature().toLongString(), e.getMessage());
@@ -186,10 +250,22 @@ public class RetryableTaskAspect {
                 }
                 try {
                     Object result = pjp.proceed();
-                    log.info("[TwoTierRetry] Local fast retry succeeded at attempt {}/{}. Avoided distributed submission! Method: {}",
-                            attempt, localTimes, pjp.getSignature().toShortString());
-                    return result;
+                    if (shouldRetryOnResult(pjp, result, retryableTask)) {
+                        matchedResultRetry = true;
+                        lastResult = result;
+                        lastThrowable = new IllegalStateException("Method return value matched retryIfResult: " + retryableTask.retryIfResult());
+                        log.warn("[TwoTierRetry] Local fast retry attempt {}/{} return value still matched retryIfResult",
+                                attempt, localTimes);
+                    } else {
+                        log.info("[TwoTierRetry] Local fast retry succeeded at attempt {}/{}. Avoided distributed submission! Method: {}",
+                                attempt, localTimes, pjp.getSignature().toShortString());
+                        return result;
+                    }
                 } catch (Throwable retryEx) {
+                    if (!shouldRetryOnException(retryEx, retryableTask)) {
+                        throw retryEx;
+                    }
+                    matchedResultRetry = false;
                     lastThrowable = retryEx;
                     log.warn("[TwoTierRetry] Local fast retry attempt {}/{} failed: {}",
                             attempt, localTimes, retryEx.getMessage());
@@ -208,7 +284,7 @@ public class RetryableTaskAspect {
                     taskId, retryableTask.sceneType(), request.getIdempotentKey());
 
             if (taskId != null && retryMessageProducer != null) {
-                // 首次延时从注解/request 配置的间隔第一个值读取，而非硬编码 60s
+                // 首次延时从注解/request 配置的间隔第一个值读取（支持分钟或 ms/s/m/h 后缀 + Jitter）
                 long initialDelayMs = resolveInitialDelayMs(request);
                 retryMessageProducer.sendDelayMessage(taskId, initialDelayMs, retryableTask.sceneType());
             }
@@ -218,38 +294,103 @@ public class RetryableTaskAspect {
             throw lastThrowable;
         }
 
-        if (retryableTask.throwException()) {
+        if (retryableTask.throwException() && !matchedResultRetry && lastThrowable != null) {
             throw lastThrowable;
         }
+        if (matchedResultRetry) {
+            return lastResult;
+        }
         return getDefaultReturnValue((MethodSignature) pjp.getSignature());
+    }
+
+    // ==================== 异常与返回值过滤规则 ====================
+
+    /**
+     * 判定抛出的异常是否应当触发重试。
+     * <ol>
+     *   <li>若命中 {@code excludeExceptions}（含子类），直接返回 {@code false}（优先级最高）</li>
+     *   <li>若命中 {@code includeExceptions}（含子类），返回 {@code true}</li>
+     * </ol>
+     */
+    boolean shouldRetryOnException(Throwable ex, RetryableTask retryableTask) {
+        if (ex == null || retryableTask == null) {
+            return true;
+        }
+        Class<? extends Throwable>[] excludes = retryableTask.excludeExceptions();
+        if (excludes != null) {
+            for (Class<? extends Throwable> excludeType : excludes) {
+                if (excludeType != null && excludeType.isInstance(ex)) {
+                    return false;
+                }
+            }
+        }
+        Class<? extends Throwable>[] includes = retryableTask.includeExceptions();
+        if (includes == null || includes.length == 0) {
+            return true;
+        }
+        for (Class<? extends Throwable> includeType : includes) {
+            if (includeType != null && includeType.isInstance(ex)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 判定正常返回值是否满足 {@code retryIfResult} SpEL 条件断言。
+     */
+    boolean shouldRetryOnResult(ProceedingJoinPoint pjp, Object result, RetryableTask retryableTask) {
+        if (retryableTask == null) {
+            return false;
+        }
+        String expression = retryableTask.retryIfResult();
+        if (expression == null || expression.trim().isEmpty()) {
+            return false;
+        }
+        try {
+            EvaluationContext context = new StandardEvaluationContext();
+            context.setVariable("result", result);
+            MethodSignature signature = (MethodSignature) pjp.getSignature();
+            String[] paramNames = signature.getParameterNames();
+            Object[] args = pjp.getArgs();
+            if (paramNames != null && args != null) {
+                for (int i = 0; i < Math.min(paramNames.length, args.length); i++) {
+                    context.setVariable(paramNames[i], args[i]);
+                }
+            }
+            Boolean matched = SPEL_PARSER.parseExpression(expression).getValue(context, Boolean.class);
+            return Boolean.TRUE.equals(matched);
+        } catch (Exception e) {
+            log.warn("[RetryableTaskAspect] Failed to evaluate retryIfResult SpEL '{}': {}",
+                    expression, e.getMessage());
+            return false;
+        }
     }
 
     // ==================== 公共工具方法 ====================
 
     /**
-     * 从 request 的 retryIntervals 中解析首次延时（分钟，取第一个值转毫秒）
+     * 从 request 的 retryIntervals 中解析首次延时（支持分钟整数或 ms/s/m/h 后缀，以及 Jitter 抖动）
      * 若未配置则回退 SDK 默认值 1 分钟（60000ms）
      */
     private long resolveInitialDelayMs(RetryTaskRequest request) {
+        long baseDelayMs = 60_000L;
         String intervals = request.getRetryIntervals();
         if (intervals != null && !intervals.trim().isEmpty()) {
             String[] parts = intervals.split(",");
-            try {
-                int firstMinutes = Integer.parseInt(parts[0].trim());
-                if (firstMinutes > 0) {
-                    return firstMinutes * 60_000L;
-                }
+            long parsed = DurationParser.parseDurationMs(parts[0], -1L);
+            if (parsed > 0L) {
+                baseDelayMs = parsed;
+            } else if (parsed == 0L) {
                 // 0 分钟间隔（Demo 用）：至少等 200ms，防止 Redis ZSET 立即触发风暴
-                return 200L;
-            } catch (NumberFormatException ignore) {
-                // 解析失败降级
+                baseDelayMs = 200L;
             }
         }
-        return 60_000L; // 默认 1 分钟
+        return DurationParser.applyJitter(baseDelayMs, request.getJitterFactor(), 200L);
     }
 
     /**
-     * 构建重试任务请求（含注解策略字段）
+     * 构建重试任务请求（含注解策略字段与 MDC TraceId）
      */
     private RetryTaskRequest buildRetryTaskRequest(ProceedingJoinPoint pjp,
                                                     RetryableTask retryableTask,
@@ -268,6 +409,16 @@ public class RetryableTaskAspect {
         request.setMethodParams(JsonUtil.toJson(paramMap));
         request.setAsync(retryableTask.async());
         request.setSubmitMode(submitMode);
+
+        if (clientProperties != null && clientProperties.getQueueName() != null
+                && !clientProperties.getQueueName().trim().isEmpty()) {
+            request.setQueueName(clientProperties.getQueueName().trim());
+        }
+
+        String traceId = extractCurrentTraceId();
+        if (traceId != null) {
+            request.setTraceId(traceId);
+        }
 
         // 提取参数类型列表，供 LocalRetryExecutor 精确定位重载方法
         Class<?>[] paramTypes = signature.getParameterTypes();
@@ -307,7 +458,34 @@ public class RetryableTaskAspect {
             request.setHookClass(retryableTask.hookClass().getName());
         }
 
+        // jitterFactor：注解 > 0 时取注解值
+        if (retryableTask.jitterFactor() > 0.0d) {
+            request.setJitterFactor(retryableTask.jitterFactor());
+        }
+
+        // maxRetryDuration：注解 > 0 时取注解值
+        if (retryableTask.maxRetryDuration() > 0) {
+            request.setMaxRetryDuration(retryableTask.maxRetryDuration());
+        }
+
         return request;
+    }
+
+    /**
+     * 从 SLF4J MDC 中自动提取分布式链路追踪 ID（兼容主流日志/Tracing 框架键名）。
+     */
+    private String extractCurrentTraceId() {
+        try {
+            String[] keys = {"traceId", "tid", "X-B3-TraceId", "trace_id"};
+            for (String key : keys) {
+                String val = MDC.get(key);
+                if (val != null && !val.trim().isEmpty()) {
+                    return val.trim();
+                }
+            }
+        } catch (Exception ignore) {
+        }
+        return null;
     }
 
     /**

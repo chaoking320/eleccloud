@@ -45,7 +45,7 @@ import java.lang.annotation.Target;
  *     sceneType     = 100,
  *     idempotentKey = "#docId",
  *     maxRetryCount = 5,
- *     retryIntervals = "1,2,5,10,30",   // 分钟，逗号分隔
+ *     retryIntervals = "1,2,5,10,30",   // 分钟（也支持 "5s,30s,2m"），逗号分隔
  *     hookClass     = DocDeleteRetryHook.class
  * )
  * public void deleteDoc(String docId) { ... }
@@ -76,8 +76,8 @@ public @interface RetryableTask {
     int maxRetryCount() default 0;
 
     /**
-     * 自定义重试间隔（分钟，逗号分隔的整数列表）
-     * <p>格式：{@code "1,3,5,10,30"} 表示第1次等1分钟、第2次等3分钟、以此类推，超出范围取最后一个值
+     * 自定义重试间隔（支持分钟整数或带时间单位后缀，逗号分隔）
+     * <p>格式：{@code "1,3,5,10,30"}（默认分钟）或 {@code "500ms,5s,30s,2m,1h"}，超出范围取最后一个值
      * <p>空字符串（默认）表示使用 YAML scenes 配置或 SDK 默认值（"1,3,5"）
      * <p><b>优先级：</b>YAML scenes[sceneType].retryIntervals > 此值 > SDK 默认("1,3,5")
      */
@@ -146,6 +146,41 @@ public @interface RetryableTask {
      * <p>每次本地快速重试之间的休眠间隔，默认 200 毫秒。
      */
     long localIntervalMs() default 200L;
+
+    /**
+     * 触发重试的异常白名单（包含子类）。
+     * <p>默认 {@code Throwable.class}，即所有异常均可触发重试（除非命中 {@link #excludeExceptions()}）。
+     */
+    Class<? extends Throwable>[] includeExceptions() default {Throwable.class};
+
+    /**
+     * 排除重试的异常黑名单（包含子类）。
+     * <p>当抛出的异常匹配此列表（如 {@code IllegalArgumentException.class}）时，
+     * 将直接向上抛出异常，不进行本地快重试或分布式提单。优先级高于 {@link #includeExceptions()}。
+     */
+    Class<? extends Throwable>[] excludeExceptions() default {};
+
+    /**
+     * 基于返回值的 SpEL 重试条件断言表达式。
+     * <p>当业务方法未抛出异常，但返回值满足该 SpEL 表达式（求值为 {@code true}）时，
+     * 视同执行失败并触发重试（上下文变量 {@code #result} 代表方法返回值）。
+     * <p>示例：{@code "#result == false"} 或 {@code "#result != null && #result.code != 200"}
+     */
+    String retryIfResult() default "";
+
+    /**
+     * 退避随机抖动系数（Jitter Factor，范围 0.0 ~ 0.9）。
+     * <p>用于打散同一时刻到期的重试洪峰，防止“重试惊群效应”。
+     * 例如设为 {@code 0.15} 表示在基准退避间隔基础上施加 ±15% 的随机偏移。默认 {@code 0.0}（关闭抖动）。
+     */
+    double jitterFactor() default 0.0d;
+
+    /**
+     * 最大重试总时长限制（秒，TTL）。
+     * <p>超过该时长后即使未达 {@link #maxRetryCount()} 上限也直接终止并标记为 FAILED。
+     * 默认 {@code 0} 表示不限制（或遵循服务端 SceneConfig 配置）。
+     */
+    int maxRetryDuration() default 0;
 
     /**
      * 是否使用默认重试钩子（DefaultRetryHook）

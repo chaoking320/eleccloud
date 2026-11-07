@@ -108,4 +108,24 @@ public class RetryTaskDTO implements Serializable {
      * 最近一次执行失败的错误信息（rollbackToPending 时写入，便于问题排查）
      */
     private String errorMsg;
+
+    /**
+     * 客户端专属延时消费队列名
+     */
+    private String queueName;
+
+    /**
+     * 分布式链路追踪 ID
+     */
+    private String traceId;
+
+    /**
+     * 随机退避抖动系数（0.0 ~ 0.9）
+     */
+    private Double jitterFactor;
+
+    /**
+     * 最大重试总时长（秒，0 表示不限制）
+     */
+    private Integer maxRetryDuration;
 }

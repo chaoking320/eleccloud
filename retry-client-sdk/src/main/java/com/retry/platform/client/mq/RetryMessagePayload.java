@@ -65,4 +65,19 @@ public class RetryMessagePayload implements Serializable {
 
     /** 最大重试次数 */
     private Integer maxRetryCount;
+
+    /** 目标消费队列名（多微服务队列路由隔离） */
+    private String queueName;
+
+    /** 分布式链路追踪 ID（跨异步重试 MDC 透传） */
+    private String traceId;
+
+    /** 退避随机抖动系数（0.0 ~ 0.9） */
+    private Double jitterFactor;
+
+    /** 最大重试总时长限制（秒，0 或 null 表示不限制） */
+    private Integer maxRetryDuration;
+
+    /** 任务初始创建时间戳（毫秒，配合 maxRetryDuration 进行 TTL 截止判定） */
+    private Long createTimeMs;
 }

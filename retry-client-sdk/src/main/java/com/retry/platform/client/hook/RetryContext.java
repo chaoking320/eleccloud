@@ -67,4 +67,9 @@ public class RetryContext {
      * 由 RetryTaskDTO.methodParamTypes 填入，用于 findMethod 按类型签名精确定位重载方法。
      */
     private String methodParamTypes;
+
+    /**
+     * 分布式链路追踪 ID
+     */
+    private String traceId;
 }

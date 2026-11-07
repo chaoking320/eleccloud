@@ -71,8 +71,8 @@ public class RetryTaskRequest implements Serializable {
     private Integer maxRetryCount;
 
     /**
-     * 自定义重试间隔（分钟，逗号分隔的整数列表）
-     * <p>格式: "1,3,5,10,30" 表示第1次等1分钟、第2次等3分钟，超出范围取最后一个值
+     * 自定义重试间隔（支持分钟整数或 ms/s/m/h 后缀，逗号分隔）
+     * <p>格式: "1,3,5,10,30" 或 "5s,30s,2m"，超出范围取最后一个值
      * <p>null 或空字符串表示未指定，将从 YAML scenes 配置读取，再无则使用 SDK 默认值("1,3,5")
      */
     private String retryIntervals;
@@ -96,4 +96,24 @@ public class RetryTaskRequest implements Serializable {
      *     Aspect 会自动将 Class 转为全限定名写入此字段
      */
     private String hookClass;
+
+    /**
+     * 客户端专属延时消费队列名（用于多微服务队列隔离与服务端精准兜底路由）
+     */
+    private String queueName;
+
+    /**
+     * 分布式链路追踪 ID（从 MDC 自动捕获，跨异步重试透传）
+     */
+    private String traceId;
+
+    /**
+     * 随机退避抖动系数（0.0 ~ 0.9）
+     */
+    private Double jitterFactor;
+
+    /**
+     * 最大重试总时长（秒，0 表示不限制）
+     */
+    private Integer maxRetryDuration;
 }
