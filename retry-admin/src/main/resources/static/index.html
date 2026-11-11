@@ -5,6 +5,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>重试平台管理后台</title>
+    <style>
+      .ec-star-nav {
+        display:inline-flex;align-items:center;gap:6px;padding:4px 12px;margin-right:10px;
+        border-radius:999px;background:#0f172a;border:1px solid #334155;color:#f8fafc;
+        font-size:12px;font-weight:600;text-decoration:none;transition:all .2s ease;white-space:nowrap;
+      }
+      .ec-star-nav:hover { background:#1e293b;border-color:#fbbf24;color:#fff;transform:translateY(-1px); }
+      .ec-star-nav .star { color:#fbbf24; }
+    </style>
     <script>
       try {
         if (!localStorage.getItem('eleccloud_token')) {
