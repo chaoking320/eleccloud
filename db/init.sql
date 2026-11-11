@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- =====================================================
 -- ElecCloud Distributed Retry Platform — DB Init Script
 -- Compatible with: MySQL 8.0+

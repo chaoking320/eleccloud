@@ -32,10 +32,22 @@
 </p>
 
 <p align="center">
+  <a href="https://retry.demo.shanyiai.site/" target="_blank">
+    <img src="https://img.shields.io/badge/⚡_真实系统在线演练台-MySQL_%2B_Redis_全链路实操-10b981?style=for-the-badge" alt="ElecCloud 在线演练台" />
+  </a>
+  &nbsp;
+  <a href="https://retry-admin.demo.shanyiai.site/" target="_blank">
+    <img src="https://img.shields.io/badge/🎛️_Admin_管理控制台-实时轨迹追踪与调度-38bdf8?style=for-the-badge" alt="ElecCloud 管理后台" />
+  </a>
+  &nbsp;
   <a href="https://htmlpreview.github.io/?https://github.com/chaoking320/eleccloud/blob/main/docs/simulation.html">
-    <img src="https://img.shields.io/badge/🎮_在线交互演示-量子%E2%9F%B7分布式自愈模拟器-blueviolet?style=for-the-badge" alt="在线演示" />
+    <img src="https://img.shields.io/badge/🎮_原理模拟器-量子%E2%9F%B7分布式自愈-blueviolet?style=for-the-badge" alt="在线演示" />
   </a>
 </p>
+
+> 🌐 **在线真实体验（全栈真实持久化与延时调度）**：
+> - **交互式重试演练台**：https://retry.demo.shanyiai.site/
+> - **Admin 管理控制台（任务监控、轨迹追踪与手动重试体验）**：https://retry-admin.demo.shanyiai.site/
 
 > **为什么叫 ElecCloud（电子云）？**
 >

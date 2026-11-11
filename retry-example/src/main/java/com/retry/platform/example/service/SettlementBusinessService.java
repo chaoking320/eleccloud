@@ -44,6 +44,9 @@ public class SettlementBusinessService {
     @Autowired
     private RetryClient retryClient;
 
+    @Autowired(required = false)
+    private com.retry.platform.client.mq.RetryMessageProducer retryMessageProducer;
+
     @Autowired
     private ObjectMapper objectMapper;
 
@@ -92,6 +95,11 @@ public class SettlementBusinessService {
                 request.setMethodClass(this.getClass().getName()); // 当前类名
                 request.setMethodName("settle");                   // 方法名
                 request.setSubmitMode("POST_FAIL");
+                com.retry.platform.client.aspect.RetryableTaskAspect.StrategyOverride ov =
+                        com.retry.platform.client.aspect.RetryableTaskAspect.STRATEGY_OVERRIDE.get();
+                request.setBackoffStrategy("CUSTOM");
+                request.setMaxRetryCount(ov != null && ov.maxRetryCount != null ? ov.maxRetryCount : 3);
+                request.setRetryIntervals(ov != null && ov.retryIntervals != null ? ov.retryIntervals : "5s,8s,12s");
                 request.setMethodParamTypes("java.lang.String,java.lang.Double,java.lang.String");
 
                 // 序列化方法参数
@@ -103,7 +111,12 @@ public class SettlementBusinessService {
                 request.setMethodParams(objectMapper.writeValueAsString(params));
 
                 String taskId = retryClient.submit(request);
-                log.info("[SettlementBusiness] 重试任务已提交: taskId={}", taskId);
+                if (taskId != null && retryMessageProducer != null) {
+                    String firstIv = request.getRetryIntervals().split(",")[0].trim();
+                    long initialDelayMs = com.retry.platform.client.util.DurationParser.parseDurationMs(firstIv, 5000L);
+                    retryMessageProducer.sendDelayMessage(taskId, initialDelayMs, 11);
+                }
+                log.info("[SettlementBusiness] 重试任务已提交并投递延时队列: taskId={}", taskId);
             } catch (Exception submitEx) {
                 log.error("[SettlementBusiness] 提交重试任务失败!", submitEx);
             }

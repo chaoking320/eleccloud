@@ -29,6 +29,9 @@ public class FailedTaskController {
     @Autowired
     private RetryTaskMapper retryTaskMapper;
 
+    @org.springframework.beans.factory.annotation.Value("${retry.admin.demo-readonly:false}")
+    private boolean demoReadonly;
+
     /**
      * 条件分页查询失败任务列表
      */
@@ -135,6 +138,9 @@ public class FailedTaskController {
      */
     @DeleteMapping("/{taskId}")
     public Result<Void> deleteFailedTask(@PathVariable String taskId) {
+        if (demoReadonly) {
+            return Result.error("演示环境安全锁定：禁止删除死信记录，可点击【恢复】或查看详情");
+        }
         try {
             log.info("Deleting failed task: taskId={}", taskId);
             int rows = failedTaskMapper.deleteByTaskId(taskId);

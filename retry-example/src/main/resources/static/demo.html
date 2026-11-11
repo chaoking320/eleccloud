@@ -3,774 +3,1188 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>ElecCloud — 分布式重试中台 交互演示中心</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+<title>ElecCloud — 分布式重试框架 · 真实链路演练台</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
+*{box-sizing:border-box;margin:0;padding:0;scrollbar-width:thin;scrollbar-color:rgba(148,163,184,0.25) transparent}
+*::-webkit-scrollbar{width:6px;height:6px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:rgba(148,163,184,0.24);border-radius:999px}
+*::-webkit-scrollbar-thumb:hover{background:rgba(56,189,248,0.45)}
 :root{
-  --bg:#090d16;
-  --surface:#0f172a;
-  --card:#141e33;
-  --card-hover:#192642;
-  --border:#1e293b;
-  --border-light:#334155;
-  --text:#f8fafc;
-  --text-secondary:#94a3b8;
+  --bg:#06080e;
+  --surface:#0c101b;
+  --card:#111726;
+  --card-top:rgba(255,255,255,0.03);
+  --border:rgba(255,255,255,0.08);
+  --border-bright:rgba(255,255,255,0.16);
+  --text:#f4f6fb;
+  --text-sub:#94a3b8;
   --muted:#64748b;
-  --accent:#38bdf8;
-  --primary:#2563eb;
-  --primary-hover:#3b82f6;
-  --green:#10b981;
-  --green-glow:rgba(16,185,129,0.25);
-  --yellow:#f59e0b;
+  --blue:#38bdf8;
+  --indigo:#6366f1;
+  --emerald:#10b981;
+  --amber:#f59e0b;
   --red:#ef4444;
-  --purple:#a855f7;
-  --orange:#f97316;
+  --mono:'JetBrains Mono','Fira Code',Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;
 }
 body{
-  font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,sans-serif;
-  background:radial-gradient(ellipse at top, #111e3b 0%, #090d16 70%);
+  font-family:var(--sans);
+  background:
+    radial-gradient(ellipse 80% 45% at 20% -10%, rgba(56,189,248,0.09) 0%, transparent 60%),
+    radial-gradient(ellipse 70% 45% at 80% -10%, rgba(16,185,129,0.08) 0%, transparent 60%),
+    var(--bg);
   color:var(--text);
   min-height:100vh;
-  padding:32px 24px 60px;
+  padding:24px 28px 64px;
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
 }
-.container{max-width:1280px;margin:0 auto}
+.container{max-width:1360px;margin:0 auto}
 
 /* ---- Top Header ---- */
 .header{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  margin-bottom:32px;
-  padding-bottom:24px;
-  border-bottom:1px solid var(--border);
-  flex-wrap:wrap;
-  gap:16px;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;
+  padding-bottom:20px;margin-bottom:22px;border-bottom:1px solid var(--border);
 }
 .brand{display:flex;align-items:center;gap:14px}
-.brand-logo{
-  width:46px;
-  height:46px;
-  border-radius:12px;
-  background:linear-gradient(135deg,#2563eb,#38bdf8);
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-size:24px;
-  box-shadow:0 0 20px rgba(56,189,248,0.35);
+.brand-mark{
+  width:44px;height:44px;border-radius:12px;
+  background:linear-gradient(135deg, rgba(16,185,129,0.22), rgba(56,189,248,0.22));
+  border:1px solid rgba(56,189,248,0.35);
+  display:flex;align-items:center;justify-content:center;font-size:22px;
+  box-shadow:0 0 24px rgba(56,189,248,0.18);
 }
-.brand-title h1{
-  font-size:24px;
-  font-weight:800;
-  letter-spacing:-0.5px;
-  background:linear-gradient(135deg,#ffffff 30%,#38bdf8 100%);
-  -webkit-background-clip:text;
-  -webkit-text-fill-color:transparent;
+.brand h1{font-size:20px;font-weight:700;letter-spacing:-0.015em;display:flex;align-items:center;gap:10px}
+.ver-pill{
+  font-family:var(--mono);font-size:11px;font-weight:600;
+  padding:2px 8px;border-radius:999px;
+  background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.25);color:var(--blue);
 }
-.brand-title p{font-size:13px;color:var(--text-secondary);margin-top:2px}
-.header-actions{display:flex;align-items:center;gap:12px}
-.badge-status{
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
-  background:rgba(16,185,129,0.12);
-  border:1px solid rgba(16,185,129,0.3);
-  color:var(--green);
-  padding:6px 14px;
-  border-radius:20px;
-  font-size:12px;
-  font-weight:600;
-}
-.pulse-dot{
-  width:7px;
-  height:7px;
-  border-radius:50%;
-  background:var(--green);
-  box-shadow:0 0 8px var(--green);
-  animation:pulse 1.8s infinite;
-}
-.btn-nav{
-  background:linear-gradient(135deg,#1e293b,#334155);
-  color:#f8fafc;
-  border:1px solid var(--border-light);
-  padding:8px 16px;
-  border-radius:8px;
-  font-size:13px;
-  font-weight:600;
-  text-decoration:none;
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
-  transition:all 0.2s;
-}
-.btn-nav:hover{
-  background:linear-gradient(135deg,#2563eb,#38bdf8);
-  border-color:transparent;
-  box-shadow:0 4px 15px rgba(37,99,235,0.4);
-  transform:translateY(-1px);
-}
+.brand p{font-size:12.5px;color:var(--text-sub);margin-top:2px}
+.header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 
-/* ---- Architecture Flow ---- */
-.arch-card{
-  background:var(--surface);
+.status-pill{
+  display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;
+  font-size:12px;font-weight:600;
+  background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);color:#34d399;
+}
+.status-pill.offline{background:rgba(239,68,68,0.1);border-color:rgba(239,68,68,0.35);color:#fca5a5}
+.pulse-dot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+.btn-outline{
+  display:inline-flex;align-items:center;gap:7px;padding:8px 15px;border-radius:9px;
+  background:rgba(255,255,255,0.03);border:1px solid var(--border-bright);
+  color:var(--text);font-size:12.5px;font-weight:600;text-decoration:none;transition:all .18s;
+}
+.btn-outline:hover{background:rgba(56,189,248,0.1);border-color:var(--blue);color:#fff}
+
+/* ---- Control Deck (高大上极简控制条) ---- */
+.control-deck{
+  background:linear-gradient(180deg, rgba(255,255,255,0.035) 0%, rgba(255,255,255,0.015) 100%);
   border:1px solid var(--border);
   border-radius:14px;
-  padding:20px 24px;
-  margin-bottom:28px;
-  box-shadow:0 4px 20px rgba(0,0,0,0.25);
+  padding:14px 20px;
+  margin-bottom:22px;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;
 }
-.arch-title{
-  font-size:12px;
-  font-weight:700;
-  letter-spacing:1px;
-  color:var(--accent);
-  text-transform:uppercase;
-  margin-bottom:16px;
-  display:flex;
-  align-items:center;
-  gap:8px;
+.deck-left{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.deck-title{font-size:12.5px;font-weight:600;color:var(--text-sub);display:flex;align-items:center;gap:6px}
+.segmented{
+  display:inline-flex;background:#070a10;padding:3px;border-radius:10px;border:1px solid var(--border);
 }
-.arch-pipeline{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  flex-wrap:wrap;
-  gap:12px;
+.seg-btn{
+  border:none;background:transparent;color:var(--text-sub);
+  padding:7px 14px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;
+  transition:all .18s;display:inline-flex;align-items:center;gap:6px;
 }
-.arch-node{
-  background:var(--card);
-  border:1px solid var(--border-light);
-  border-radius:10px;
-  padding:12px 18px;
-  display:flex;
-  align-items:center;
-  gap:12px;
-  flex:1;
-  min-width:180px;
-  transition:border-color 0.2s;
-}
-.arch-node:hover{border-color:var(--accent)}
-.arch-node-icon{font-size:22px}
-.arch-node-info h4{font-size:13px;font-weight:700;color:var(--text)}
-.arch-node-info p{font-size:11px;color:var(--text-secondary);margin-top:2px}
-.arch-arrow{color:var(--muted);font-size:18px;display:flex;align-items:center;justify-content:center}
+.seg-btn.active-ok{background:rgba(16,185,129,0.16);color:#6ee7b7;box-shadow:inset 0 0 0 1px rgba(16,185,129,0.38)}
+.seg-btn.active-fail{background:rgba(239,68,68,0.16);color:#fca5a5;box-shadow:inset 0 0 0 1px rgba(239,68,68,0.38)}
+.deck-meta{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
 
-/* ---- Grid of Scenarios ---- */
+/* ---- 4 Scenario Cards (无横向滚动条、高级微光边框) ---- */
 .scenarios-grid{
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(290px,1fr));
-  gap:20px;
-  margin-bottom:28px;
+  display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:16px;margin-bottom:24px;
 }
-.card{
-  background:var(--card);
-  border:1px solid var(--border);
-  border-radius:14px;
-  padding:22px;
-  position:relative;
-  display:flex;
-  flex-direction:column;
-  transition:transform 0.2s,border-color 0.2s,box-shadow 0.2s;
-}
-.card:hover{
-  border-color:var(--border-light);
-  box-shadow:0 8px 30px rgba(0,0,0,0.35);
-  transform:translateY(-2px);
-}
-.card-top{
-  display:flex;
-  align-items:flex-start;
-  justify-content:space-between;
-  margin-bottom:14px;
-}
-.card-icon-title{display:flex;align-items:center;gap:10px}
-.card-icon{
-  width:36px;
-  height:36px;
-  border-radius:10px;
-  background:rgba(56,189,248,0.1);
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  font-size:18px;
-  border:1px solid rgba(56,189,248,0.2);
-}
-.card-title{font-size:16px;font-weight:700}
-.card-tag{
-  font-size:11px;
-  padding:3px 9px;
-  border-radius:20px;
-  font-weight:600;
-  border:1px solid;
-}
-.tag-idle{background:rgba(148,163,184,0.1);color:var(--text-secondary);border-color:rgba(148,163,184,0.2)}
-.tag-running{background:rgba(245,158,11,0.15);color:var(--yellow);border-color:rgba(245,158,11,0.3);animation:pulse 1.2s infinite}
-.tag-success{background:rgba(16,185,129,0.15);color:var(--green);border-color:rgba(16,185,129,0.3)}
-.tag-error{background:rgba(239,68,68,0.15);color:var(--red);border-color:rgba(239,68,68,0.3)}
+@media(max-width:1180px){.scenarios-grid{grid-template-columns:repeat(2, minmax(0, 1fr))}}
+@media(max-width:680px){.scenarios-grid{grid-template-columns:1fr}}
 
-.card-desc{
-  font-size:12px;
-  color:var(--text-secondary);
-  line-height:1.6;
-  margin-bottom:14px;
-  flex:1;
-}
-.code-preview{
-  background:#090d16;
+.sc-card{
+  position:relative;
+  background:linear-gradient(180deg, rgba(20,27,45,0.92) 0%, rgba(13,18,30,0.98) 100%);
   border:1px solid var(--border);
+  border-radius:16px;
+  padding:20px;
+  display:flex;flex-direction:column;
+  transition:transform .22s cubic-bezier(.22,1,.36,1), border-color .22s, box-shadow .22s;
+}
+.sc-card:hover{
+  transform:translateY(-3px);
+  border-color:rgba(56,189,248,0.38);
+  box-shadow:0 16px 36px -12px rgba(0,0,0,0.65), 0 0 24px -8px rgba(56,189,248,0.18);
+}
+.sc-card.is-primary{border-color:rgba(16,185,129,0.32)}
+.sc-card.is-primary:hover{
+  border-color:rgba(16,185,129,0.6);
+  box-shadow:0 16px 36px -12px rgba(0,0,0,0.65), 0 0 28px -8px rgba(16,185,129,0.22);
+}
+
+.sc-kicker-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.sc-num{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:0.06em;color:var(--muted)}
+.sc-badge{
+  font-family:var(--mono);font-size:10.5px;font-weight:600;
+  padding:2px 8px;border-radius:6px;
+  background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.22);color:var(--blue);
+}
+.sc-card.is-primary .sc-badge{background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.28);color:#34d399}
+
+.sc-title-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sc-icon{
+  width:34px;height:34px;border-radius:9px;
+  background:rgba(255,255,255,0.04);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;
+}
+.sc-title{font-size:15.5px;font-weight:700;color:#fff}
+.sc-subtitle{font-size:11.5px;color:var(--text-sub)}
+
+.sc-desc{font-size:12.5px;color:var(--text-sub);margin-bottom:14px;line-height:1.6}
+.sc-desc strong{color:var(--text)}
+
+/* 彻底消除丑陋滚动条的自动换行代码块 */
+.sc-code{
+  font-family:var(--mono);font-size:11px;line-height:1.55;
+  background:#070a11;
+  border:1px solid rgba(255,255,255,0.06);
+  border-left:2.5px solid var(--blue);
   border-radius:8px;
   padding:10px 12px;
-  font-family:'JetBrains Mono',monospace;
-  font-size:11px;
-  line-height:1.6;
   color:#cbd5e1;
   margin-bottom:16px;
-  overflow-x:auto;
+  white-space:pre-wrap;
+  word-break:break-word;
+  margin-top:auto;
 }
-.code-preview .kw{color:#c084fc}
-.code-preview .fn{color:#60a5fa}
-.code-preview .str{color:#34d399}
-.code-preview .num{color:#fb923c}
-.code-preview .ann{color:#38bdf8}
+.sc-card.is-primary .sc-code{border-left-color:var(--emerald)}
+.kw{color:#c084fc}.ann{color:#38bdf8}.str{color:#34d399}.num{color:#fbbf24}
 
-.card-steps{
-  display:flex;
-  align-items:center;
-  gap:6px;
-  margin-bottom:16px;
+.sc-actions{display:flex;flex-direction:column;gap:8px}
+.btn-exec{
+  width:100%;border:1px solid rgba(56,189,248,0.35);border-radius:9px;padding:9px 12px;
+  font-size:12.5px;font-weight:600;cursor:pointer;color:#e0f2fe;
+  background:linear-gradient(135deg, rgba(37,99,235,0.38), rgba(2,132,199,0.28));
+  transition:all .18s;display:flex;align-items:center;justify-content:center;gap:6px;
 }
-.step-item{
-  font-size:11px;
-  padding:4px 8px;
-  border-radius:6px;
-  border:1px solid var(--border);
-  color:var(--muted);
-  font-weight:600;
-  transition:all 0.3s;
+.btn-exec:hover:not(:disabled){
+  background:linear-gradient(135deg, rgba(37,99,235,0.72), rgba(2,132,199,0.65));
+  border-color:var(--blue);color:#fff;box-shadow:0 4px 18px rgba(56,189,248,0.22);
 }
-.step-item.active{
-  border-color:var(--accent);
-  background:rgba(56,189,248,0.15);
-  color:var(--accent);
-}
-.step-item.success{
-  border-color:var(--green);
-  background:rgba(16,185,129,0.15);
-  color:var(--green);
-}
-.step-sep{color:var(--muted);font-size:12px}
+.btn-exec:disabled{opacity:.55;cursor:not-allowed}
 
-.card-actions{display:flex;flex-direction:column;gap:8px}
-.btn-action{
-  width:100%;
-  padding:10px 14px;
-  border-radius:8px;
-  border:none;
-  font-size:13px;
-  font-weight:600;
-  cursor:pointer;
-  transition:all 0.2s;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:6px;
+.btn-exec.emerald{
+  border-color:rgba(16,185,129,0.42);color:#d1fae5;
+  background:linear-gradient(135deg, rgba(5,150,105,0.4), rgba(16,185,129,0.25));
 }
-.btn-primary{
-  background:linear-gradient(135deg,#2563eb,#38bdf8);
-  color:#fff;
-  box-shadow:0 4px 12px rgba(37,99,235,0.3);
-}
-.btn-primary:hover{
-  background:linear-gradient(135deg,#3b82f6,#60a5fa);
-  transform:translateY(-1px);
-}
-.btn-outline{
-  background:transparent;
-  color:var(--accent);
-  border:1px solid rgba(56,189,248,0.35);
-}
-.btn-outline:hover{
-  background:rgba(56,189,248,0.1);
-}
-.btn-warning-outline{
-  background:transparent;
-  color:var(--orange);
-  border:1px solid rgba(249,115,22,0.35);
-}
-.btn-warning-outline:hover{
-  background:rgba(249,115,22,0.1);
+.btn-exec.emerald:hover:not(:disabled){
+  background:linear-gradient(135deg, rgba(5,150,105,0.75), rgba(16,185,129,0.68));
+  border-color:var(--emerald);color:#fff;box-shadow:0 4px 18px rgba(16,185,129,0.25);
 }
 
-/* ---- Log Stream Console ---- */
-.console{
-  background:var(--surface);
-  border:1px solid var(--border);
-  border-radius:14px;
-  overflow:hidden;
-  box-shadow:0 10px 30px rgba(0,0,0,0.3);
+.btn-exec.amber{
+  border-color:rgba(245,158,11,0.4);color:#fef3c7;
+  background:linear-gradient(135deg, rgba(180,83,9,0.35), rgba(217,119,6,0.22));
 }
-.console-header{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:14px 20px;
-  background:#090d16;
-  border-bottom:1px solid var(--border);
+.btn-exec.amber:hover:not(:disabled){
+  background:linear-gradient(135deg, rgba(180,83,9,0.7), rgba(217,119,6,0.65));
+  border-color:var(--amber);color:#fff;box-shadow:0 4px 18px rgba(245,158,11,0.22);
 }
-.console-title{
-  display:flex;
-  align-items:center;
-  gap:10px;
-  font-size:13px;
-  font-weight:700;
-  letter-spacing:0.5px;
+
+/* ---- Bottom Panels: Real Tasks & Logs ---- */
+.panel{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:18px;
 }
-.console-actions{display:flex;align-items:center;gap:12px}
-.btn-tool{
-  font-size:11px;
-  background:rgba(148,163,184,0.1);
-  color:var(--text-secondary);
-  border:1px solid var(--border-light);
-  padding:4px 10px;
-  border-radius:6px;
-  cursor:pointer;
-  transition:all 0.2s;
+.panel-hdr{
+  background:rgba(255,255,255,0.025);padding:13px 18px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
 }
-.btn-tool:hover{color:#fff;border-color:var(--accent)}
+.panel-hdr h3{font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:8px}
+
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{
+  text-align:left;padding:11px 16px;background:rgba(255,255,255,0.015);
+  color:var(--text-sub);font-weight:600;border-bottom:1px solid var(--border);white-space:nowrap;
+}
+td{padding:11px 16px;border-bottom:1px solid rgba(255,255,255,0.04);font-family:var(--mono);white-space:nowrap}
+tr.clickable{cursor:pointer;transition:background .15s}
+tr.clickable:hover{background:rgba(56,189,248,0.06)}
+
+.status-chip{
+  font-family:var(--mono);font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;
+  display:inline-flex;align-items:center;gap:5px;
+}
+.chip-wait{background:rgba(245,158,11,0.12);color:#fbbf24;border:1px solid rgba(245,158,11,0.35)}
+.chip-exec{background:rgba(56,189,248,0.14);color:var(--blue);border:1px solid rgba(56,189,248,0.38)}
+.chip-ok{background:rgba(16,185,129,0.14);color:#34d399;border:1px solid rgba(16,185,129,0.38)}
+.chip-fail{background:rgba(239,68,68,0.14);color:#f87171;border:1px solid rgba(239,68,68,0.38)}
+
+.btn-xs{
+  background:rgba(255,255,255,0.04);border:1px solid var(--border-bright);color:var(--text);
+  padding:4px 10px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px;
+}
+.btn-xs:hover{border-color:var(--blue);color:var(--blue);background:rgba(56,189,248,0.08)}
+
 .console-body{
-  padding:16px 20px;
-  height:320px;
-  overflow-y:auto;
-  font-family:'JetBrains Mono',monospace;
-  font-size:12px;
-  line-height:1.75;
-  background:#070a12;
-  scroll-behavior:smooth;
+  background:#05070c;padding:12px 16px;font-family:var(--mono);font-size:11.5px;
+  max-height:240px;overflow-y:auto;display:none;flex-direction:column;gap:4px;
 }
-.log-row{
-  padding:2px 0;
-  border-bottom:1px dashed rgba(255,255,255,0.03);
-}
-.log-row .time{color:var(--muted);margin-right:8px}
+.console-body.open{display:flex}
+.log-row{line-height:1.5;color:#cbd5e1;word-break:break-all}
+.log-row.ok{color:#34d399}.log-row.warn{color:#fbbf24}.log-row.err{color:#f87171}
 
-@keyframes pulse {
-  0% { transform: scale(0.95); opacity: 0.7; }
-  50% { transform: scale(1.15); opacity: 1; }
-  100% { transform: scale(0.95); opacity: 0.7; }
+/* ============================================================================
+   LIVE TRACE MODAL (弹出式实时流线型 SVG 流程图观测窗)
+   ============================================================================ */
+.modal-backdrop{
+  position:fixed;inset:0;z-index:9999;
+  background:rgba(4,6,12,0.78);backdrop-filter:blur(10px);
+  display:none;align-items:center;justify-content:center;padding:20px;
+}
+.modal-backdrop.open{display:flex;animation:fadeIn .2s ease-out}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+.trace-modal{
+  width:100%;max-width:1180px;max-height:92vh;overflow-y:auto;
+  background:#0b101b;
+  border:1px solid rgba(56,189,248,0.28);
+  border-radius:18px;
+  box-shadow:0 24px 80px rgba(0,0,0,0.85), 0 0 40px rgba(56,189,248,0.12);
+  display:flex;flex-direction:column;
+}
+
+.modal-hdr{
+  padding:16px 22px;border-bottom:1px solid var(--border);
+  background:rgba(255,255,255,0.02);
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+}
+.modal-hdr-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.trans-tag{
+  font-family:var(--mono);font-size:13.5px;font-weight:700;
+  padding:4px 11px;border-radius:7px;background:#060910;border:1px solid rgba(56,189,248,0.35);color:var(--blue);
+}
+.countdown-pill{
+  font-family:var(--mono);font-size:12px;font-weight:600;color:#fbbf24;
+  background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);
+  padding:5px 12px;border-radius:8px;display:none;
+}
+.btn-close{
+  background:rgba(255,255,255,0.06);border:1px solid var(--border);color:var(--text-sub);
+  width:32px;height:32px;border-radius:8px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+.btn-close:hover{background:rgba(239,68,68,0.2);color:#fff;border-color:rgba(239,68,68,0.5)}
+
+.modal-body{
+  display:grid;grid-template-columns:1.55fr 1fr;gap:0;
+}
+@media(max-width:960px){.modal-body{grid-template-columns:1fr}}
+
+/* Left: SVG 流线型流程图舞台 */
+.flow-stage{
+  padding:20px;border-right:1px solid var(--border);
+  background:radial-gradient(circle at 50% 45%, rgba(56,189,248,0.04) 0%, transparent 70%);
+  position:relative;
+}
+@media(max-width:960px){.flow-stage{border-right:none;border-bottom:1px solid var(--border)}}
+
+.flow-canvas{
+  position:relative;width:100%;max-width:690px;margin:0 auto;
+}
+.flow-svg{
+  width:100%;height:auto;display:block;overflow:visible;
+}
+
+/* SVG 流光连线与箭头动画 */
+.edge-base{
+  fill:none;stroke:rgba(148,163,184,0.18);stroke-width:2.2;stroke-linecap:round;
+  transition:stroke .3s, opacity .3s;
+}
+.edge-flow{
+  fill:none;stroke:transparent;stroke-width:2.6;stroke-linecap:round;
+  stroke-dasharray:8 6;opacity:0;transition:opacity .25s;
+}
+.edge-flow.active-blue{stroke:var(--blue);opacity:1;animation:dashFlow 1.4s linear infinite}
+.edge-flow.active-amber{stroke:var(--amber);opacity:1;animation:dashFlow 1.6s linear infinite}
+.edge-flow.active-emerald{stroke:var(--emerald);opacity:1;animation:dashFlow 1.35s linear infinite}
+.edge-flow.active-red{stroke:var(--red);opacity:1;animation:dashFlow 1.4s linear infinite}
+
+.edge-solid-done{stroke:rgba(16,185,129,0.65)}
+.edge-solid-err{stroke:rgba(239,68,68,0.6)}
+.edge-solid-dim{stroke:rgba(148,163,184,0.1);stroke-dasharray:4 4}
+
+@keyframes dashFlow{
+  from{stroke-dashoffset:28}
+  to{stroke-dashoffset:0}
+}
+
+/* SVG 节点卡片样式 */
+.node-rect{
+  fill:#111827;stroke:rgba(255,255,255,0.12);stroke-width:1.4;rx:10;
+  transition:all .28s;
+}
+.node-group.state-active .node-rect{fill:#132038;stroke:var(--blue);stroke-width:2;filter:drop-shadow(0 0 10px rgba(56,189,248,0.28))}
+.node-group.state-warn .node-rect{fill:#241b0c;stroke:var(--amber);stroke-width:2.2;stroke-dasharray:6 4;animation:warnPulse 1.6s ease-in-out infinite}
+@keyframes warnPulse{
+  0%,100%{filter:drop-shadow(0 0 8px rgba(245,158,11,0.28));stroke-opacity:1}
+  50%{filter:drop-shadow(0 0 18px rgba(245,158,11,0.65));stroke-opacity:0.55}
+}
+.deck-param{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.deck-input{
+  background:#070a10;border:1px solid var(--border-bright);border-radius:8px;
+  color:var(--text);font-family:var(--mono);font-size:12px;padding:6px 10px;outline:none;
+}
+.deck-input:focus{border-color:var(--blue)}
+.node-group.state-err .node-rect{fill:#261015;stroke:var(--red);stroke-width:2;filter:drop-shadow(0 0 10px rgba(239,68,68,0.25))}
+.node-group.state-done .node-rect{fill:#0c221b;stroke:var(--emerald);stroke-width:1.8;filter:drop-shadow(0 0 10px rgba(16,185,129,0.22))}
+.node-group.state-dim{opacity:0.35}
+
+.node-title{fill:#f8fafc;font-size:12.5px;font-weight:700;font-family:var(--sans)}
+.node-sub{fill:#94a3b8;font-size:10.5px;font-family:var(--mono)}
+.node-badge{font-size:10px;font-weight:700;font-family:var(--mono)}
+
+/* Right: 实时数据库镜像与执行历史 */
+.db-inspector{
+  padding:20px;display:flex;flex-direction:column;gap:16px;background:#080c14;
+}
+.ins-card{
+  background:var(--card);border:1px solid var(--border);border-radius:11px;padding:14px;
+}
+.ins-title{
+  font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:10px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.kv-grid{display:grid;grid-template-columns:108px 1fr;gap:7px 10px;font-size:12px}
+.kv-k{color:var(--muted)}
+.kv-v{font-family:var(--mono);color:var(--text);word-break:break-all}
+
+.hist-list{display:flex;flex-direction:column;gap:7px;max-height:235px;overflow-y:auto;padding-right:4px}
+.hist-row{
+  background:#070a10;border:1px solid var(--border);border-radius:8px;padding:8px 10px;
+  font-family:var(--mono);font-size:11.3px;display:flex;flex-direction:column;gap:3px;
 }
 </style>
 </head>
 <body>
-
 <div class="container">
-  <!-- Top Header -->
+
+  <!-- Header -->
   <header class="header">
     <div class="brand">
-      <div class="brand-logo">⚡</div>
-      <div class="brand-title">
-        <h1>ElecCloud 分布式重试交互演示</h1>
-        <p>全链路实景重试实验台 · 验证四种核心治理模式</p>
+      <div class="brand-mark">
+        <svg viewBox="0 0 64 64" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="brandEcG" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#10b981"/>
+              <stop offset="100%" stop-color="#38bdf8"/>
+            </linearGradient>
+          </defs>
+          <path d="M18 46h25a10 10 0 0 0 1.6-19.9A14.5 14.5 0 0 0 15.5 23a9.5 9.5 0 0 0 2.5 23z" fill="url(#brandEcG)" fill-opacity="0.18" stroke="url(#brandEcG)" stroke-width="3.2" stroke-linejoin="round"/>
+          <path d="M35 16l-9 15h7l-2 15 10-16h-7l1-14z" fill="url(#brandEcG)"/>
+        </svg>
+      </div>
+      <div>
+        <h1>ElecCloud <span class="ver-pill">v1.0.1 · 真实系统演示</span></h1>
+        <p>Spring AOP 拦截 · MySQL 持久化状态机 · Redis 延时调度 · 零造假真实链路观测</p>
       </div>
     </div>
     <div class="header-actions">
-      <span class="badge-status">
-        <span class="pulse-dot"></span>
-        <span>服务集群就绪 (8082)</span>
-      </span>
-      <a href="http://localhost:8081" target="_blank" class="btn-nav">
-        <span>进入管理控制台 (8081) ➜</span>
+      <span class="status-pill" id="sseStatus"><span class="dot"></span> 正在连接服务端...</span>
+      <a class="btn-outline" id="adminLinkBtn" href="http://localhost:8081" target="_blank" rel="noopener">
+        📊 打开原版 retry-admin 后台 →
       </a>
     </div>
   </header>
 
-  <!-- Architecture Flow -->
-  <section class="arch-card">
-    <div class="arch-title">
-      <span>●</span> 重试流转中枢架构链路
-    </div>
-    <div class="arch-pipeline">
-      <div class="arch-node">
-        <div class="arch-node-icon">💼</div>
-        <div class="arch-node-info">
-          <h4>业务服务 (8082)</h4>
-          <p>发起外部服务调用</p>
-        </div>
-      </div>
-      <div class="arch-arrow">➔</div>
-      <div class="arch-node" style="border-color:rgba(239,68,68,0.4)">
-        <div class="arch-node-icon">💥</div>
-        <div class="arch-node-info">
-          <h4>外部依赖故障</h4>
-          <p>超时或服务不可用</p>
-        </div>
-      </div>
-      <div class="arch-arrow">➔</div>
-      <div class="arch-node" style="border-color:rgba(56,189,248,0.4)">
-        <div class="arch-node-icon">⚡</div>
-        <div class="arch-node-info">
-          <h4>SDK 智能接管</h4>
-          <p>本地重试 / 分布式提交</p>
-        </div>
-      </div>
-      <div class="arch-arrow">➔</div>
-      <div class="arch-node" style="border-color:rgba(16,185,129,0.4)">
-        <div class="arch-node-icon">✅</div>
-        <div class="arch-node-info">
-          <h4>最终状态一致</h4>
-          <p>自驱动重试达成成功</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4 Scenario Cards Grid -->
-  <div class="scenarios-grid">
-
-    <!-- Card 1: Refund (Annotation Mode) -->
-    <div class="card" id="card-refund">
-      <div class="card-top">
-        <div class="card-icon-title">
-          <div class="card-icon">💸</div>
-          <div>
-            <div class="card-title">场景1：电商退款</div>
-            <div style="font-size:11px;color:var(--text-secondary)">注解模式 · sceneType=10</div>
-          </div>
-        </div>
-        <span class="card-tag tag-idle" id="tag-refund">就绪</span>
-      </div>
-      <div class="card-desc">
-        模拟支付宝退款。业务方法仅需配置 <code>@RetryableTask</code>，异常触发时 AOP 自动上报任务并触发 Hook 状态机，无需编写手动补偿代码。
-      </div>
-      <div class="code-preview">
-<span class="ann">@RetryableTask</span>(sceneType = <span class="num">10</span>, idempotentKey = <span class="str">"#transId"</span>)<br>
-<span class="kw">public void</span> <span class="fn">refund</span>(String transId, ...) {<br>
-&nbsp;&nbsp;alipayClient.execute(request);<br>
-}
-      </div>
-      <div class="card-steps" id="flow-refund">
-        <span class="step-item" id="rf-1">INIT</span>
-        <span class="step-sep">→</span>
-        <span class="step-item" id="rf-2">RETRYING</span>
-        <span class="step-sep">→</span>
-        <span class="step-item" id="rf-3">SUCCESS</span>
-      </div>
-      <div class="card-actions">
-        <button class="btn-action btn-primary" id="btn-refund" onclick="triggerRefund()">
-          ▶ 触发退款请求 (模拟第三方超时)
+  <!-- Control Deck -->
+  <div class="control-deck">
+    <div class="deck-left">
+      <span class="deck-title">⚙️ 下游故障剧本：</span>
+      <div class="segmented">
+        <button type="button" class="seg-btn active-ok" id="modeRecoverBtn" onclick="setMode('recover')">
+          🟢 第
+          <select id="cfgSuccessAt" class="deck-input" style="padding:2px 6px;font-size:11.5px;margin:0 3px;" onclick="event.stopPropagation()" onchange="setMode('recover');updateDeckHint()">
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+          </select>
+          次调用成功
+        </button>
+        <button type="button" class="seg-btn" id="modeDeadBtn" onclick="setMode('dead')">
+          🔴 持续宕机（耗尽入死信表）
         </button>
       </div>
     </div>
-
-    <!-- Card 2: Settlement (API Mode) -->
-    <div class="card" id="card-settlement">
-      <div class="card-top">
-        <div class="card-icon-title">
-          <div class="card-icon">🏨</div>
-          <div>
-            <div class="card-title">场景2：酒店结算</div>
-            <div style="font-size:11px;color:var(--text-secondary)">API 模式 · 精细化重试</div>
-          </div>
-        </div>
-        <span class="card-tag tag-idle" id="tag-settlement">就绪</span>
-      </div>
-      <div class="card-desc">
-        调用 OTA 结算接口。在业务 <code>catch</code> 块中手动调用 <code>retryClient.submit()</code>，按异常类型（如仅在网关繁忙时重试，参数错误则放弃）。
-      </div>
-      <div class="code-preview">
-<span class="kw">try</span> {<br>
-&nbsp;&nbsp;otaClient.doSettlement(req);<br>
-} <span class="kw">catch</span> (GatewayBusyException e) {<br>
-&nbsp;&nbsp;retryClient.submit(retryReq);<br>
-}
-      </div>
-      <div class="card-steps" id="flow-settlement">
-        <span class="step-item" id="st-1">SUBMIT</span>
-        <span class="step-sep">→</span>
-        <span class="step-item" id="st-2">WAIT</span>
-        <span class="step-sep">→</span>
-        <span class="step-item" id="st-3">SUCCESS</span>
-      </div>
-      <div class="card-actions">
-        <button class="btn-action btn-primary" id="btn-settlement" onclick="triggerSettlement()">
-          ▶ 触发结算请求 (捕获异常后提交)
-        </button>
-      </div>
+    <div class="deck-param">
+      <span class="deck-title">🎛️ 重试次数：</span>
+      <select id="cfgMaxRetry" class="deck-input" style="width:74px;" onchange="updateDeckHint()">
+        <option value="2">2 次</option>
+        <option value="3" selected>3 次</option>
+        <option value="4">4 次</option>
+        <option value="5">5 次</option>
+      </select>
+      <span class="deck-title">⏱️ 退避间隔：</span>
+      <input id="cfgIntervals" class="deck-input" style="width:132px;" value="5s,8s,12s" placeholder="如 3s,5s,8s"/>
+      <span id="deckBudgetHint" style="font-size:11px;color:var(--blue);font-family:var(--mono);"></span>
     </div>
-
-    <!-- Card 3: Inventory (PreSubmit Mode) -->
-    <div class="card" id="card-inventory">
-      <div class="card-top">
-        <div class="card-icon-title">
-          <div class="card-icon">📦</div>
-          <div>
-            <div class="card-title">场景3：库存同步</div>
-            <div style="font-size:11px;color:var(--text-secondary)">预提交模式 · preSubmit=true</div>
-          </div>
-        </div>
-        <span class="card-tag tag-idle" id="tag-inventory">就绪</span>
-      </div>
-      <div class="card-desc">
-        WMS 仓储同步。方法执行前先向平台预注册任务，即使执行期间遭遇机器断电或 <code>kill -9</code> 宕机，任务永不丢失。
-      </div>
-      <div class="code-preview">
-<span class="ann">@RetryableTask</span>(sceneType = <span class="num">12</span>, <span class="kw">preSubmit = true</span>)<br>
-<span class="kw">public void</span> <span class="fn">syncInventory</span>(String sku) {<br>
-&nbsp;&nbsp;wmsClient.sync(sku);<br>
-}
-      </div>
-      <div class="card-steps" id="flow-inventory">
-        <span class="step-item" id="iv-1">PRE_SUBMIT</span>
-        <span class="step-sep">→</span>
-        <span class="step-item" id="iv-2">EXECUTE</span>
-        <span class="step-sep">→</span>
-        <span class="step-item" id="iv-3">DONE</span>
-      </div>
-      <div class="card-actions">
-        <button class="btn-action btn-primary" id="btn-inventory" onclick="triggerInventory()">
-          ▶ 触发库存预提交 (防宕机保证)
-        </button>
-      </div>
-    </div>
-
-    <!-- Card 4: Two-Tier Hybrid Retry (NEW FEATURE) -->
-    <div class="card" id="card-twotier" style="border-color:rgba(56,189,248,0.3)">
-      <div class="card-top">
-        <div class="card-icon-title">
-          <div class="card-icon" style="background:rgba(56,189,248,0.2)">⚡</div>
-          <div>
-            <div class="card-title" style="color:var(--accent)">场景4：双层混合重试</div>
-            <div style="font-size:11px;color:var(--text-secondary)">本地快速 200ms + 分布式平滑升级</div>
-          </div>
-        </div>
-        <span class="card-tag tag-idle" id="tag-twotier">就绪</span>
-      </div>
-      <div class="card-desc">
-        <strong>新特性落地：</strong>通过 <code>localRetryTimes = 2</code> 先在当前进程内 200ms 快速消化偶发抖动（零分布式开销）；若依然失败，则平滑升级为服务端集群调度。
-      </div>
-      <div class="code-preview">
-<span class="ann">@RetryableTask</span>(sceneType = <span class="num">10</span>, <br>
-&nbsp;&nbsp;<span class="kw">localRetryTimes = 2</span>, <span class="kw">localIntervalMs = 200</span>)<br>
-<span class="kw">public String</span> <span class="fn">sendSms</span>(String msgId, ...)
-      </div>
-      <div class="card-steps" id="flow-twotier">
-        <span class="step-item" id="tt-1">本地重试</span>
-        <span class="step-sep">→</span>
-        <span class="step-item" id="tt-2">快速恢复</span>
-        <span class="step-sep">→</span>
-        <span class="step-item" id="tt-3">分布式升级</span>
-      </div>
-      <div class="card-actions">
-        <button class="btn-action btn-outline" id="btn-twotier-local" onclick="triggerTwoTier(1)">
-          ⚡ 触发瞬时抖动 (本地 200ms 瞬时恢复)
-        </button>
-        <button class="btn-action btn-warning-outline" id="btn-twotier-server" onclick="triggerTwoTier(3)">
-          🚀 触发严重故障 (本地枯竭后升级服务端)
-        </button>
-      </div>
-    </div>
-
   </div>
 
-  <!-- Realtime Console -->
-  <section class="console">
-    <div class="console-header">
-      <div class="console-title">
-        <span class="pulse-dot"></span>
-        <span>SSE 实时链路日志流</span>
+  <!-- 4 Scenario Cards -->
+  <div class="scenarios-grid">
+    <!-- 1. Two-Tier -->
+    <div class="sc-card is-primary">
+      <div class="sc-kicker-row">
+        <span class="sc-num">01 · TWO-TIER HYBRID</span>
+        <span class="sc-badge">LOCAL ➔ REMOTE</span>
       </div>
-      <div class="console-actions">
-        <button class="btn-tool" onclick="resetMockConfig()">🔄 重置外部模拟计数器</button>
-        <button class="btn-tool" onclick="clearLogs()">清空日志</button>
+      <div class="sc-title-row">
+        <div class="sc-icon">⚡</div>
+        <div>
+          <div class="sc-title">短信网关两级协同</div>
+          <div class="sc-subtitle">本地 200ms 快消 + 分布式升级</div>
+        </div>
+      </div>
+      <div class="sc-desc">
+        优先在当前线程本地快重试 2 次；<strong>50ms 闪断零入库瞬时自愈</strong>，持续故障则平滑升级至分布式延时调度。
+      </div>
+      <div class="sc-code"><span class="ann">@RetryableTask</span>(sceneType=<span class="num">10</span>,
+  localRetryTimes=<span class="num">2</span>, localIntervalMs=<span class="num">200</span>)</div>
+      <div class="sc-actions">
+        <button class="btn-exec emerald" onclick="triggerTwoTier(1, this)">⚡ 模拟瞬时抖动 (失败1次 · 本地恢复)</button>
+        <button class="btn-exec amber" onclick="triggerTwoTier(3, this)">🚀 模拟持续故障 (本地耗尽 ➔ 升级入库)</button>
       </div>
     </div>
-    <div class="console-body" id="consoleBody">
-      <div class="log-row" style="color:var(--muted)">[SYS] 正在连接实时事件流 /business/events ...</div>
+
+    <!-- 2. Refund -->
+    <div class="sc-card">
+      <div class="sc-kicker-row">
+        <span class="sc-num">02 · THREE-STAGE HOOK</span>
+        <span class="sc-badge">CUSTOM 5s,8s,12s</span>
+      </div>
+      <div class="sc-title-row">
+        <div class="sc-icon">💸</div>
+        <div>
+          <div class="sc-title">支付宝退款</div>
+          <div class="sc-subtitle">注解零侵入 + 三阶段反查防重复</div>
+        </div>
+      </div>
+      <div class="sc-desc">
+        调度拉起时先执行 <code>DemoRefundHook.doQuery()</code> 反查支付网关真实状态，确认未到账再安全重发。
+      </div>
+      <div class="sc-code"><span class="ann">@RetryableTask</span>(sceneType=<span class="num">10</span>,
+  idempotentKey=<span class="str">"#transId"</span>, hook=DemoRefundHook.<span class="kw">class</span>)</div>
+      <div class="sc-actions">
+        <button class="btn-exec" onclick="triggerBiz('refund', 10, this)">▶ 发起真实退款请求</button>
+      </div>
+    </div>
+
+    <!-- 3. Inventory -->
+    <div class="sc-card">
+      <div class="sc-kicker-row">
+        <span class="sc-num">03 · CRASH-RESILIENT</span>
+        <span class="sc-badge">PRE_SUBMIT</span>
+      </div>
+      <div class="sc-title-row">
+        <div class="sc-icon">📦</div>
+        <div>
+          <div class="sc-title">WMS 库存同步</div>
+          <div class="sc-subtitle">执行前预提交 · 断电/OOM 不丢单</div>
+        </div>
+      </div>
+      <div class="sc-desc">
+        业务执行<strong>前</strong>先行原子落库注册 <code>INIT</code> 状态，即使容器半路被 <code>kill -9</code> 重启后仍可接管。
+      </div>
+      <div class="sc-code"><span class="ann">@RetryableTask</span>(sceneType=<span class="num">12</span>,
+  idempotentKey=<span class="str">"#transId"</span>, <span class="kw">preSubmit</span>=<span class="num">true</span>)</div>
+      <div class="sc-actions">
+        <button class="btn-exec" onclick="triggerBiz('inventory', 12, this)">▶ 发起预提交库存同步</button>
+      </div>
+    </div>
+
+    <!-- 4. Settlement -->
+    <div class="sc-card">
+      <div class="sc-kicker-row">
+        <span class="sc-num">04 · PROGRAMMATIC API</span>
+        <span class="sc-badge">CUSTOM 5s,8s,12s</span>
+      </div>
+      <div class="sc-title-row">
+        <div class="sc-icon">🏨</div>
+        <div>
+          <div class="sc-title">OTA 酒店结算</div>
+          <div class="sc-subtitle">API 手动提交 · 按异常精准控制</div>
+        </div>
+      </div>
+      <div class="sc-desc">
+        在 <code>catch</code> 块手动调用 <code>retryClient.submit()</code>，适合需按异常类型或业务条件精确决定是否重试。
+      </div>
+      <div class="sc-code"><span class="kw">try</span> { otaClient.settle(req); }
+<span class="kw">catch</span> (BusyEx e) { retryClient.submit(task); }</div>
+      <div class="sc-actions">
+        <button class="btn-exec" onclick="triggerBiz('settlement', 11, this)">▶ 发起真实结算请求</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real Tasks Table -->
+  <section class="panel">
+    <div class="panel-hdr">
+      <h3>📋 我本次触发的真实任务清单 <span style="font-size:11.5px;color:var(--text-sub);font-weight:400;">(实时轮询后端数据库 · 点击任意行可打开流程图弹窗观测)</span></h3>
+      <span style="font-family:var(--mono);font-size:11.5px;color:var(--muted);" id="taskCountLabel">0 个任务</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>业务流水号 (幂等键)</th>
+            <th>业务场景</th>
+            <th>预设策略</th>
+            <th>外部调用次数</th>
+            <th>数据库重试次数</th>
+            <th>真实任务状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="myTasksTbody">
+          <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:26px;">暂未触发任务，点击上方任意场景卡片按钮，立即弹出实时流线型链路观测窗</td></tr>
+        </tbody>
+      </table>
     </div>
   </section>
+
+  <!-- Collapsible Raw SSE Logs -->
+  <section class="panel">
+    <div class="panel-hdr" style="cursor:pointer;" onclick="toggleConsole()">
+      <h3>🖥️ 服务端原始执行日志流 (SSE) <span style="font-size:11.5px;color:var(--blue);font-weight:500;" id="consoleToggleText">[点击展开]</span></h3>
+      <button class="btn-xs" onclick="event.stopPropagation(); clearLogs()">清空日志</button>
+    </div>
+    <div class="console-body" id="consoleBody"></div>
+  </section>
+
+</div>
+
+<!-- ==========================================================================
+     弹出式实时链路流转大弹窗 (Live Trace Modal + SVG 流线型动态箭头)
+     ========================================================================== -->
+<div class="modal-backdrop" id="traceModal" onclick="if(event.target===this) closeModal()">
+  <div class="trace-modal">
+    <div class="modal-hdr">
+      <div class="modal-hdr-left">
+        <span style="font-size:15px;font-weight:700;">🧭 真实执行链路实时流转拓扑</span>
+        <span class="trans-tag" id="mTransId">--</span>
+        <span class="status-chip chip-wait" id="mStatusChip">--</span>
+        <span style="font-size:12px;color:var(--text-sub);" id="mSceneText">--</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="countdown-pill" id="mCountdownBox">⏳ 下次调度倒计时: <span id="mCountdownVal">--</span></div>
+        <a class="btn-xs" id="mAdminBtn" href="#" target="_blank" style="padding:6px 12px;display:none;">🔍 在 retry-admin 中查看 →</a>
+        <button class="btn-close" onclick="closeModal()" title="关闭弹窗">✕</button>
+      </div>
+    </div>
+
+    <div class="modal-body">
+      <!-- Left: 有向 SVG 动态流线流程图 -->
+      <div class="flow-stage">
+        <div class="flow-canvas">
+          <svg class="flow-svg" viewBox="0 0 680 430" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arr-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="rgba(148,163,184,0.4)"/>
+              </marker>
+              <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+              </marker>
+              <marker id="arr-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+              </marker>
+              <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+              </marker>
+              <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/>
+              </marker>
+            </defs>
+
+            <!-- 边 1->2: 业务发起 -> 下游/本地快消 -->
+            <path id="eb-12" class="edge-base" d="M 210 55 L 350 55" marker-end="url(#arr-gray)"/>
+            <path id="ef-12" class="edge-flow" d="M 210 55 L 350 55" marker-end="url(#arr-blue)"/>
+            <text x="280" y="45" text-anchor="middle" fill="#64748b" font-size="10" font-family="monospace">HTTP / 方法调用</text>
+
+            <!-- 分支 A (2 -> 6L): 本地快消自愈直线向下 -->
+            <path id="eb-local" class="edge-base" d="M 420 92 C 420 180, 120 210, 120 330" marker-end="url(#arr-gray)"/>
+            <path id="ef-local" class="edge-flow" d="M 420 92 C 420 180, 120 210, 120 330" marker-end="url(#arr-emerald)"/>
+            <text id="lbl-local" x="155" y="290" text-anchor="middle" fill="#64748b" font-size="10" font-family="monospace">分支A：200ms 本地快消 (0写库)</text>
+
+            <!-- 分支 B (2 -> 3): 失败升级 -> AOP / PRE_SUBMIT 落库 -->
+            <path id="eb-23" class="edge-base" d="M 555 55 C 615 55, 615 155, 555 160" marker-end="url(#arr-gray)"/>
+            <path id="ef-23" class="edge-flow" d="M 555 55 C 615 55, 615 155, 555 160" marker-end="url(#arr-amber)"/>
+            <text id="lbl-23" x="625" y="112" text-anchor="middle" fill="#64748b" font-size="10" font-family="monospace">异常升级</text>
+
+            <!-- 边 3->4: 落库 MySQL -> Redis 延时队列 -->
+            <path id="eb-34" class="edge-base" d="M 355 160 L 235 160" marker-end="url(#arr-gray)"/>
+            <path id="ef-34" class="edge-flow" d="M 355 160 L 235 160" marker-end="url(#arr-amber)"/>
+            <text x="295" y="150" text-anchor="middle" fill="#64748b" font-size="10" font-family="monospace">投递延时队列</text>
+
+            <!-- 边 4->5: 延时队列到期 -> SDK 消费 + Hook 反查 -->
+            <path id="eb-45" class="edge-base" d="M 135 198 C 135 255, 340 240, 355 268" marker-end="url(#arr-gray)"/>
+            <path id="ef-45" class="edge-flow" d="M 135 198 C 135 255, 340 240, 355 268" marker-end="url(#arr-blue)"/>
+            <text x="220" y="246" text-anchor="middle" fill="#64748b" font-size="10" font-family="monospace">到期拉起 · CAS 抢占</text>
+
+            <!-- 边 5->6: SDK 执行结果 -> 最终闭环 -->
+            <path id="eb-56" class="edge-base" d="M 465 305 L 465 340" marker-end="url(#arr-gray)"/>
+            <path id="ef-56" class="edge-flow" d="M 465 305 L 465 340" marker-end="url(#arr-emerald)"/>
+
+            <!-- 节点 1: 发起业务请求 -->
+            <g class="node-group" id="nd-1" transform="translate(20, 18)">
+              <rect class="node-rect" width="190" height="74"/>
+              <text class="node-title" x="14" y="25">1. 发起业务调用</text>
+              <text class="node-sub" x="14" y="45" id="nd-1-s1">生成幂等键</text>
+              <text class="node-badge" x="14" y="62" fill="#34d399" id="nd-1-b">READY</text>
+            </g>
+
+            <!-- 节点 2: 下游外部依赖 / 本地快消 -->
+            <g class="node-group" id="nd-2" transform="translate(355, 18)">
+              <rect class="node-rect" width="200" height="74"/>
+              <text class="node-title" x="14" y="25">2. 下游网关 / 本地快消</text>
+              <text class="node-sub" x="14" y="45" id="nd-2-s1">调用 MockAPI</text>
+              <text class="node-badge" x="14" y="62" fill="#94a3b8" id="nd-2-b">WAIT</text>
+            </g>
+
+            <!-- 节点 3: AOP / PRE_SUBMIT 落库 -->
+            <g class="node-group" id="nd-3" transform="translate(355, 124)">
+              <rect class="node-rect" width="200" height="74"/>
+              <text class="node-title" x="14" y="25">3. MySQL 持久化任务</text>
+              <text class="node-sub" x="14" y="45" id="nd-3-s1">写入 retry_task 表</text>
+              <text class="node-badge" x="14" y="62" fill="#94a3b8" id="nd-3-b">WAIT</text>
+            </g>
+
+            <!-- 节点 4: 延时队列等待 -->
+            <g class="node-group" id="nd-4" transform="translate(25, 124)">
+              <rect class="node-rect" width="210" height="74"/>
+              <text class="node-title" x="14" y="25">4. 延时队列 (MQ / Redis)</text>
+              <text class="node-sub" x="14" y="45" id="nd-4-s1">按退避策略等待调度</text>
+              <text class="node-badge" x="14" y="62" fill="#94a3b8" id="nd-4-b">WAIT</text>
+            </g>
+
+            <!-- 节点 5: SDK 反射与 Hook 校验 -->
+            <g class="node-group" id="nd-5" transform="translate(355, 232)">
+              <rect class="node-rect" width="220" height="74"/>
+              <text class="node-title" x="14" y="25">5. SDK 反射 + Hook 反查</text>
+              <text class="node-sub" x="14" y="45" id="nd-5-s1">checkStatus -> doQuery</text>
+              <text class="node-badge" x="14" y="62" fill="#94a3b8" id="nd-5-b">WAIT</text>
+            </g>
+
+            <!-- 节点 6L: 本地自愈终点 -->
+            <g class="node-group" id="nd-6l" transform="translate(20, 336)">
+              <rect class="node-rect" width="200" height="72"/>
+              <text class="node-title" x="14" y="25">⚡ 本地瞬时自愈终点</text>
+              <text class="node-sub" x="14" y="44" id="nd-6l-s1">0 DB 写入 · 零MQ开销</text>
+              <text class="node-badge" x="14" y="60" fill="#94a3b8" id="nd-6l-b">IDLE</text>
+            </g>
+
+            <!-- 节点 6R: 分布式最终闭环终点 -->
+            <g class="node-group" id="nd-6r" transform="translate(355, 340)">
+              <rect class="node-rect" width="220" height="72"/>
+              <text class="node-title" x="14" y="25">6. 分布式状态闭环</text>
+              <text class="node-sub" x="14" y="44" id="nd-6r-s1">SUCCESS 或入死信表</text>
+              <text class="node-badge" x="14" y="60" fill="#94a3b8" id="nd-6r-b">PENDING</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Right: 真实 DB 镜像与执行历史 -->
+      <div class="db-inspector">
+        <div class="ins-card">
+          <div class="ins-title">
+            <span>🗄️ 真实数据库 <code>retry_task</code> 快照</span>
+            <span id="insDbFlag" style="font-family:var(--mono);font-size:11px;color:var(--blue);">查询中...</span>
+          </div>
+          <div class="kv-grid">
+            <span class="kv-k">Task ID</span><span class="kv-v" id="insTaskId">--</span>
+            <span class="kv-k">提交模式</span><span class="kv-v" id="insSubmitMode">--</span>
+            <span class="kv-k">退避策略</span><span class="kv-v" id="insBackoff">--</span>
+            <span class="kv-k">外部调用次数</span><span class="kv-v" id="insCalls">--</span>
+            <span class="kv-k">重试计数</span><span class="kv-v" id="insRetries">--</span>
+            <span class="kv-k">最新异常</span><span class="kv-v" style="color:#fca5a5;" id="insErr">无</span>
+          </div>
+        </div>
+
+        <div class="ins-card" style="flex:1;display:flex;flex-direction:column;">
+          <div class="ins-title">
+            <span>📜 <code>retry_history</code> 真实调度历史</span>
+            <span id="insHistCount" style="font-family:var(--mono);font-size:11px;color:var(--muted);">0 条</span>
+          </div>
+          <div class="hist-list" id="insHistList">
+            <div style="color:var(--muted);font-size:12px;">等待后台延时调度首次唤醒...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
-let evtSource = null;
+let currentMode = 'recover';
+let adminBaseUrl = 'http://localhost:8081';
+let activeTransId = null;
+let myTasks = [];
+let pollTimer = null;
+let countdownTimer = null;
 
-function connectSSE() {
-  if (evtSource) evtSource.close();
-  evtSource = new EventSource('/business/events');
-
-  evtSource.addEventListener('connect', e => appendLog(e.data));
-  evtSource.addEventListener('log', e => appendLog(e.data));
-
-  evtSource.onerror = () => {
-    appendLog('[SSE] 连接断开，3秒后自动重连...', '#ef4444');
-    setTimeout(connectSSE, 3000);
-  };
-}
-
-function appendLog(msg, customColor) {
-  const body = document.getElementById('consoleBody');
-  const row = document.createElement('div');
-  row.className = 'log-row';
-
-  let colored = msg
-    .replace(/✅[^<]*/g, m => `<span style="color:#10b981;font-weight:600">${m}</span>`)
-    .replace(/❌[^<]*/g, m => `<span style="color:#ef4444;font-weight:600">${m}</span>`)
-    .replace(/⚡[^<]*/g, m => `<span style="color:#38bdf8;font-weight:600">${m}</span>`)
-    .replace(/🎯[^<]*/g, m => `<span style="color:#818cf8;font-weight:600">${m}</span>`)
-    .replace(/⏳[^<]*/g, m => `<span style="color:#fbbf24;font-weight:600">${m}</span>`)
-    .replace(/⚠️[^<]*/g, m => `<span style="color:#f97316;font-weight:600">${m}</span>`);
-
-  row.innerHTML = colored;
-  if (customColor) row.style.color = customColor;
-  body.appendChild(row);
-  body.scrollTop = body.scrollHeight;
-}
-
-function clearLogs() {
-  document.getElementById('consoleBody').innerHTML = '';
-}
-
-async function triggerRefund() {
-  const btn = document.getElementById('btn-refund');
-  setTag('refund', 'tag-running', '执行中');
-  setStep('rf', 1);
-  btn.disabled = true;
-
+async function initMeta() {
   try {
-    const res = await fetch('/business/trigger/refund', { method: 'POST' });
+    const res = await fetch('/business/meta');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
-    setStep('rf', 2);
-    pollTask(data.transId, 'refund', 'rf');
-  } catch(e) {
-    setTag('refund', 'tag-error', '失败');
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-async function triggerSettlement() {
-  const btn = document.getElementById('btn-settlement');
-  setTag('settlement', 'tag-running', '执行中');
-  setStep('st', 1);
-  btn.disabled = true;
-
-  try {
-    const res = await fetch('/business/trigger/settlement', { method: 'POST' });
-    const data = await res.json();
-    setStep('st', 2);
-    pollTask(data.transId, 'settlement', 'st');
-  } catch(e) {
-    setTag('settlement', 'tag-error', '失败');
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-async function triggerInventory() {
-  const btn = document.getElementById('btn-inventory');
-  setTag('inventory', 'tag-running', '执行中');
-  setStep('iv', 1);
-  btn.disabled = true;
-
-  try {
-    const res = await fetch('/business/trigger/inventory', { method: 'POST' });
-    const data = await res.json();
-    setStep('iv', 2);
-    pollTask(data.transId, 'inventory', 'iv');
-  } catch(e) {
-    setTag('inventory', 'tag-error', '失败');
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-async function triggerTwoTier(failTimes) {
-  const btnLocal = document.getElementById('btn-twotier-local');
-  const btnServer = document.getElementById('btn-twotier-server');
-  btnLocal.disabled = true;
-  btnServer.disabled = true;
-
-  setTag('twotier', 'tag-running', '重试判定中');
-  setStep('tt', 1);
-
-  try {
-    const res = await fetch('/business/trigger/two-tier?failTimes=' + failTimes, { method: 'POST' });
-    const data = await res.json();
-
-    if (data.tier === 'LOCAL_RECOVERED') {
-      setTag('twotier', 'tag-success', '⚡ 本地快速恢复');
-      setStep('tt', 2, true);
-    } else {
-      setTag('twotier', 'tag-running', '🚀 升级服务端重试');
-      setStep('tt', 3);
-      pollTask(data.transId, 'twotier', 'tt');
+    if (data && data.adminUrl) {
+      adminBaseUrl = data.adminUrl;
+      document.getElementById('adminLinkBtn').href = adminBaseUrl;
     }
   } catch (e) {
-    setTag('twotier', 'tag-error', '失败');
-  } finally {
-    btnLocal.disabled = false;
-    btnServer.disabled = false;
+    setOfflineUI();
   }
 }
 
-function pollTask(transId, cardKey, stepPrefix) {
-  let count = 0;
-  const timer = setInterval(async () => {
-    count++;
-    if (count > 45) { clearInterval(timer); return; }
-
-    try {
-      const res = await fetch('/business/tasks');
-      const data = await res.json();
-      const task = data.tasks ? data.tasks[transId] : null;
-
-      if (task && (task.status === 'SUCCESS' || task.status === 'FAILED')) {
-        clearInterval(timer);
-        if (task.status === 'SUCCESS') {
-          setTag(cardKey, 'tag-success', '✅ 最终成功');
-          setStep(stepPrefix, 3, true);
-        } else {
-          setTag(cardKey, 'tag-error', '重试终止');
-        }
-      }
-    } catch(e) {}
-  }, 2000);
+function setOfflineUI() {
+  const pill = document.getElementById('sseStatus');
+  pill.classList.add('offline');
+  pill.innerHTML = '<span class="dot"></span> 未连接后端服务 (请通过 retry-example 启动访问)';
 }
 
-function setTag(cardKey, className, text) {
-  const el = document.getElementById('tag-' + cardKey);
+function connectSSE() {
+  if (window.location.protocol === 'file:') {
+    setOfflineUI();
+    return;
+  }
+  const evtSource = new EventSource('/business/events');
+  const pill = document.getElementById('sseStatus');
+  evtSource.onopen = () => {
+    pill.classList.remove('offline');
+    pill.innerHTML = '<span class="dot"></span> 服务端实时通道已连接 (100% 真实后端)';
+  };
+  evtSource.addEventListener('connect', e => appendLog(e.data, 'ok'));
+  evtSource.addEventListener('log', e => appendLog(e.data));
+  evtSource.onerror = () => setOfflineUI();
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('modeRecoverBtn').className = mode === 'recover' ? 'seg-btn active-ok' : 'seg-btn';
+  document.getElementById('modeDeadBtn').className = mode === 'dead' ? 'seg-btn active-fail' : 'seg-btn';
+  updateDeckHint();
+}
+
+function updateDeckHint() {
+  const el = document.getElementById('deckBudgetHint');
   if (!el) return;
-  el.className = 'card-tag ' + className;
-  el.textContent = text;
-}
-
-function setStep(prefix, stepNum, isSuccess = false) {
-  [1, 2, 3].forEach(n => {
-    const el = document.getElementById(prefix + '-' + n);
-    if (el) {
-      el.className = 'step-item';
-      if (n === stepNum) {
-        el.className = isSuccess ? 'step-item success' : 'step-item active';
-      }
-    }
-  });
-}
-
-async function resetMockConfig() {
-  try {
-    await fetch('/mock-api/reset', { method: 'POST' });
-    appendLog('🔄 [MOCK] 已重置外部 API 调用计数器，所有场景可重新演示', '#94a3b8');
-    ['refund','settlement','inventory','twotier'].forEach(c => setTag(c, 'tag-idle', '就绪'));
-    ['rf','st','iv','tt'].forEach(p => [1,2,3].forEach(n => {
-      const el = document.getElementById(p + '-' + n);
-      if (el) el.className = 'step-item';
-    }));
-  } catch(e) {
-    appendLog('❌ 重置失败: ' + e.message, '#ef4444');
+  const mr = parseInt(document.getElementById('cfgMaxRetry')?.value || '3', 10) || 3;
+  const maxTotal = 1 + mr;
+  if (currentMode === 'dead') {
+    el.style.color = '#fca5a5';
+    el.textContent = `必进死信 (最多1+${mr}=${maxTotal}次)`;
+    return;
+  }
+  const sa = parseInt(document.getElementById('cfgSuccessAt')?.value || '3', 10) || 3;
+  if (sa <= maxTotal) {
+    el.style.color = '#6ee7b7';
+    el.textContent = `将在第${sa - 1}次重试成功 (上限1+${mr}=${maxTotal}次)`;
+  } else {
+    el.style.color = '#fbbf24';
+    el.textContent = `目标第${sa}次 > 上限${maxTotal}次 ➔ 将耗尽进死信`;
   }
 }
 
+function appendLog(msg, cls = '') {
+  const body = document.getElementById('consoleBody');
+  const row = document.createElement('div');
+  let autoCls = cls;
+  if (!autoCls) {
+    if (msg.includes('✅') || msg.includes('🎉') || msg.includes('⚡')) autoCls = 'ok';
+    else if (msg.includes('⚠️') || msg.includes('⏳')) autoCls = 'warn';
+    else if (msg.includes('❌')) autoCls = 'err';
+  }
+  row.className = 'log-row ' + autoCls;
+  row.textContent = msg;
+  body.appendChild(row);
+  if (body.children.length > 200) body.removeChild(body.firstChild);
+  body.scrollTop = body.scrollHeight;
+}
+function toggleConsole() {
+  const body = document.getElementById('consoleBody');
+  const open = body.classList.toggle('open');
+  document.getElementById('consoleToggleText').textContent = open ? '[点击收起]' : '[点击展开]';
+}
+function clearLogs() { document.getElementById('consoleBody').innerHTML = ''; }
+
+function lockBtnBriefly(btn, ms = 1600) {
+  if (!btn) return;
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '⏳ 正在向后端发起真实请求...';
+  setTimeout(() => { btn.disabled = false; btn.innerHTML = orig; }, ms);
+}
+
+function getSelectedStrategy() {
+  const mr = parseInt(document.getElementById('cfgMaxRetry')?.value || '3', 10) || 3;
+  const iv = (document.getElementById('cfgIntervals')?.value || '5s,8s,12s').trim() || '5s,8s,12s';
+  const sa = parseInt(document.getElementById('cfgSuccessAt')?.value || '3', 10) || 3;
+  return { maxRetry: mr, intervals: iv, successAt: sa };
+}
+
+async function triggerBiz(path, sceneType, btn) {
+  if (window.location.protocol === 'file:') {
+    alert('当前是通过 file:// 打开的静态文件。请启动 retry-example 后端后访问！');
+    return;
+  }
+  lockBtnBriefly(btn);
+  const { maxRetry, intervals, successAt } = getSelectedStrategy();
+  // 第 K 次调用成功 => 前 K-1 次失败；持续宕机 => 99 次失败
+  const failTimes = currentMode === 'dead' ? 99 : Math.max(1, successAt - 1);
+  try {
+    const qs = `failTimes=${failTimes}&maxRetry=${maxRetry}&intervals=${encodeURIComponent(intervals)}`;
+    const res = await fetch(`/business/trigger/${path}?${qs}`, { method: 'POST' });
+    const data = await res.json();
+    registerNewTask(data, sceneType);
+  } catch (e) {
+    appendLog('❌ 触发请求异常: ' + e.message, 'err');
+  }
+}
+
+async function triggerTwoTier(baseFailTimes, btn) {
+  if (window.location.protocol === 'file:') {
+    alert('当前是通过 file:// 打开的静态文件。请启动 retry-example 后端后访问！');
+    return;
+  }
+  lockBtnBriefly(btn);
+  const { maxRetry, intervals, successAt } = getSelectedStrategy();
+  // 本地快消固定占 3 次本地尝试；第 K 次总成功 => 分布式阶段需再失败 (successAt - 2) 次后成功（与场景2/3/4的第K-1次重试成功一致）
+  const failTimes = (baseFailTimes === 1) ? 1 : (currentMode === 'dead' ? 99 : (3 + Math.max(0, successAt - 2)));
+  try {
+    const qs = `failTimes=${failTimes}&maxRetry=${maxRetry}&intervals=${encodeURIComponent(intervals)}`;
+    const res = await fetch(`/business/trigger/two-tier?${qs}`, { method: 'POST' });
+    const data = await res.json();
+    registerNewTask(data, 10);
+  } catch (e) {
+    appendLog('❌ 触发双层重试异常: ' + e.message, 'err');
+  }
+}
+
+function registerNewTask(data, sceneType) {
+  const item = {
+    transId: data.transId,
+    sceneType,
+    scene: data.scene,
+    strategy: data.strategy,
+    tier: data.tier || 'REMOTE',
+    taskStatus: data.status || 'WAIT',
+    costMs: data.costMs || 0,
+    localAttempts: data.localAttempts || 0,
+    externalCallCount: data.localAttempts || 1,
+    retryCount: 0,
+    maxRetryCount: data.maxRetryCount || 3,
+    nextRetryTime: null,
+    inDb: data.tier !== 'LOCAL_RECOVERED',
+    lastError: data.lastError || '',
+    histories: []
+  };
+  myTasks.unshift(item);
+  if (myTasks.length > 20) myTasks.pop();
+  activeTransId = item.transId;
+  renderMyTasks();
+  openModalForTask(item);
+  startPolling();
+}
+
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  const pollOnce = async () => {
+    const pending = myTasks.filter(t => t.inDb && t.taskStatus !== 'SUCCESS' && t.taskStatus !== 'FAILED');
+    if (pending.length === 0) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      return;
+    }
+    for (const t of pending) {
+      try {
+        const res = await fetch(`/business/task-detail?transId=${encodeURIComponent(t.transId)}&sceneType=${t.sceneType}`);
+        const d = await res.json();
+        if (d) {
+          t.externalCallCount = d.externalCallCount ?? t.externalCallCount;
+          if (d.inDb) {
+            const prevStatus = t.taskStatus;
+            const prevHistCount = (t.histories || []).length;
+            const newStatus = d.taskStatus || t.taskStatus;
+            const newHist = d.histories || [];
+
+            t.inDb = true;
+            t.taskId = d.taskId;
+            t.retryCount = d.retryCount ?? t.retryCount;
+            t.maxRetryCount = d.maxRetryCount ?? t.maxRetryCount;
+            t.nextRetryTime = d.nextRetryTime || t.nextRetryTime;
+            t.submitMode = d.submitMode;
+            t.backoffStrategy = d.backoffStrategy;
+            t.retryIntervals = d.retryIntervals;
+            t.lastError = d.errorMsg || t.lastError;
+            t.histories = newHist;
+
+            // 记录真实看到 EXECUTING 的时刻，若直接跳过 EXECUTING 变成终态，给节点5留出 1.5s 视觉动画过渡
+            if (newStatus === 'EXECUTING' && !t._sawExecutingAt) {
+              t._sawExecutingAt = Date.now();
+            }
+            if ((newStatus === 'SUCCESS' || newStatus === 'FAILED') && prevStatus !== newStatus) {
+              const elapsedExec = t._sawExecutingAt ? (Date.now() - t._sawExecutingAt) : 0;
+              if (elapsedExec < 1500) {
+                t._visualHoldingStep5 = true;
+                t.taskStatus = 'EXECUTING';
+                setTimeout(() => {
+                  t._visualHoldingStep5 = false;
+                  t.taskStatus = newStatus;
+                  renderMyTasks();
+                  if (document.getElementById('traceModal').classList.contains('open') && activeTransId === t.transId) {
+                    renderFlowModal(t);
+                  }
+                }, 1500 - elapsedExec);
+              } else {
+                t.taskStatus = newStatus;
+              }
+            } else if (!t._visualHoldingStep5) {
+              t.taskStatus = newStatus;
+              // 若刚新增一条失败历史且当前直接回到 WAIT，也先闪亮 1.2s 节点5 提示刚刚执行了第N次重试
+              if (newHist.length > prevHistCount && newStatus === 'WAIT') {
+                t._flashStep5Until = Date.now() + 1200;
+                setTimeout(() => {
+                  if (document.getElementById('traceModal').classList.contains('open') && activeTransId === t.transId) {
+                    renderFlowModal(t);
+                  }
+                }, 1250);
+              }
+            }
+          } else if (d.meta && d.meta.status) {
+            t.taskStatus = d.meta.status;
+          }
+        }
+      } catch (e) {}
+    }
+    renderMyTasks();
+    if (document.getElementById('traceModal').classList.contains('open')) {
+      const cur = myTasks.find(x => x.transId === activeTransId);
+      if (cur) renderFlowModal(cur);
+    }
+  };
+  pollOnce();
+  pollTimer = setInterval(pollOnce, 450);
+}
+
+function openModalForTask(t) {
+  activeTransId = t.transId;
+  document.getElementById('traceModal').classList.add('open');
+  renderFlowModal(t);
+}
+function closeModal() {
+  document.getElementById('traceModal').classList.remove('open');
+  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+}
+
+function resetFlowSvg() {
+  ['1','2','3','4','5','6l','6r'].forEach(id => {
+    document.getElementById('nd-' + id).setAttribute('class', 'node-group');
+  });
+  ['12','local','23','34','45','56'].forEach(e => {
+    document.getElementById('eb-' + e).setAttribute('class', 'edge-base');
+    document.getElementById('ef-' + e).setAttribute('class', 'edge-flow');
+  });
+  document.getElementById('ef-45').setAttribute('marker-end', 'url(#arr-blue)');
+}
+
+function setNode(id, stateCls, subText, badgeText, badgeColor) {
+  document.getElementById('nd-' + id).setAttribute('class', 'node-group ' + stateCls);
+  if (subText !== null) document.getElementById('nd-' + id + '-s1').textContent = subText;
+  const b = document.getElementById('nd-' + id + '-b');
+  if (badgeText !== null) b.textContent = badgeText;
+  if (badgeColor) b.setAttribute('fill', badgeColor);
+}
+
+function renderFlowModal(t) {
+  resetFlowSvg();
+  document.getElementById('mTransId').textContent = t.transId;
+  document.getElementById('mSceneText').textContent = `${t.scene} · ${t.strategy}`;
+
+  const adminBtn = document.getElementById('mAdminBtn');
+  if (t.inDb) {
+    adminBtn.style.display = 'inline-flex';
+    adminBtn.href = `${adminBaseUrl}/#/task-monitor?idempotentKey=${encodeURIComponent(t.transId)}`;
+  } else {
+    adminBtn.style.display = 'none';
+  }
+
+  // 右侧 DB 镜像填充
+  document.getElementById('insDbFlag').textContent = t.inDb ? '● 已落库 MySQL retry_task' : '⚡ 本地恢复 (0 DB 写入)';
+  document.getElementById('insTaskId').textContent = t.taskId || (t.inDb ? '同步中...' : '未生成 (本地已吸收)');
+  document.getElementById('insSubmitMode').textContent = t.submitMode || (t.sceneType === 12 ? 'PRE_SUBMIT' : 'POST_FAIL');
+  document.getElementById('insBackoff').textContent = t.backoffStrategy ? `${t.backoffStrategy} (${t.retryIntervals || '5s'})` : t.strategy;
+  document.getElementById('insCalls').textContent = `${t.externalCallCount || 1} 次`;
+  document.getElementById('insRetries').textContent = t.inDb ? `${t.retryCount || 0} / ${t.maxRetryCount || 3}` : '0';
+  document.getElementById('insErr').textContent = t.lastError || '无';
+
+  const histList = document.getElementById('insHistList');
+  document.getElementById('insHistCount').textContent = `${(t.histories || []).length} 条`;
+  if (!t.histories || t.histories.length === 0) {
+    histList.innerHTML = `<div style="color:var(--muted);font-size:12px;">${t.inDb ? '等待 Redis 延时队列唤醒首次调度...' : '本地瞬时自愈，无需后台调度记录'}</div>`;
+  } else {
+    histList.innerHTML = t.histories.map(h => {
+      const ok = h.execute_result === 'SUCCESS';
+      return `<div class="hist-row" style="border-color:${ok ? 'rgba(16,185,129,0.4)' : 'rgba(239,68,68,0.4)'}">
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:${ok ? '#34d399' : '#f87171'};font-weight:700;">${ok ? '✅' : '❌'} 第 ${h.retry_count} 次 · ${h.execute_result}</span>
+          <span style="color:var(--muted);">${h.cost_time || 0}ms</span>
+        </div>
+        ${h.error_message ? `<div style="color:#fca5a5;font-size:10.5px;">${h.error_message}</div>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  const chip = document.getElementById('mStatusChip');
+
+  // Step 1 完成
+  setNode('1', 'state-done', `幂等键: ${t.transId}`, '✓ DONE', '#34d399');
+  document.getElementById('eb-12').classList.add('edge-solid-done');
+
+  // 分支 A：本地快消直接成功 (0 入库)
+  if (t.tier === 'LOCAL_RECOVERED' && t.taskStatus === 'SUCCESS') {
+    chip.className = 'status-chip chip-ok';
+    chip.textContent = '✅ LOCAL_RECOVERED · 0入库';
+    setNode('2', 'state-done', `本地 200ms 第${t.localAttempts}次成功`, `✓ ${t.costMs}ms`, '#34d399');
+    document.getElementById('ef-local').classList.add('active-emerald');
+    setNode('6l', 'state-done', `耗时 ${t.costMs}ms · 0写库`, '✅ SUCCESS', '#34d399');
+    ['3','4','5','6r'].forEach(id => setNode(id, 'state-dim', '本地已自愈，跳过', 'SKIPPED', '#64748b'));
+    ['23','34','45','56'].forEach(e => document.getElementById('eb-' + e).classList.add('edge-solid-dim'));
+    hideModalCountdown();
+    return;
+  }
+
+  // 分支 B：分布式链路
+  setNode('6l', 'state-dim', '已升级为分布式处理', 'SKIPPED', '#64748b');
+  document.getElementById('eb-local').classList.add('edge-solid-dim');
+
+  setNode('2', 'state-err', `已调用 ${t.externalCallCount || 1} 次 (超时失败)`, '❌ FAILED', '#f87171');
+  document.getElementById('eb-23').classList.add('edge-solid-done');
+  setNode('3', 'state-done', t.sceneType === 12 ? 'PRE_SUBMIT 执行前落库' : 'AOP 异常落库 WAIT', '✓ IN MYSQL', '#34d399');
+  document.getElementById('eb-34').classList.add('edge-solid-done');
+
+  if (t.taskStatus === 'SUCCESS') {
+    chip.className = 'status-chip chip-ok';
+    chip.textContent = '✅ SUCCESS · 分布式自愈';
+    setNode('4', 'state-done', 'Redis 延时消息已消费', '✓ DEQUEUED', '#34d399');
+    document.getElementById('eb-45').classList.add('edge-solid-done');
+    setNode('5', 'state-done', `重试 ${t.retryCount} 次后 Hook 校验通过`, '✓ VERIFIED', '#34d399');
+    document.getElementById('ef-56').classList.add('active-emerald');
+    setNode('6r', 'state-done', 'CAS 更新终态 SUCCESS', '✅ SUCCESS', '#34d399');
+    hideModalCountdown();
+  } else if (t.taskStatus === 'FAILED') {
+    chip.className = 'status-chip chip-fail';
+    chip.textContent = '🚨 FAILED · 已入死信表';
+    setNode('4', 'state-done', `已耗尽 ${t.retryCount}/${t.maxRetryCount} 次`, 'EXHAUSTED', '#fbbf24');
+    document.getElementById('eb-45').classList.add('edge-solid-err');
+    setNode('5', 'state-err', '下游持续宕机失败', '❌ FAILED', '#f87171');
+    document.getElementById('ef-56').classList.add('active-red');
+    setNode('6r', 'state-err', '已归档至 failed_task 死信表', '🚨 DEAD LETTER', '#f87171');
+    hideModalCountdown();
+  } else if (t.taskStatus === 'EXECUTING' || (t._flashStep5Until && Date.now() < t._flashStep5Until)) {
+    chip.className = 'status-chip chip-exec';
+    chip.textContent = `🔄 EXECUTING · 正在执行反射调用与 Hook 反查`;
+    setNode('4', 'state-done', '延时到期已出队', '✓ TRIGGERED', '#34d399');
+    document.getElementById('ef-45').classList.add('active-blue');
+    setNode('5', 'state-active', '正在反射调用 + Hook 三阶段反查...', '🔄 RUNNING', '#38bdf8');
+    setNode('6r', 'state-dim', '等待本次执行结果', 'PENDING', '#94a3b8');
+    hideModalCountdown();
+  } else {
+    chip.className = 'status-chip chip-wait';
+    chip.textContent = `⏳ ${t.taskStatus || 'WAIT'} · 重试 (${t.retryCount || 0}/${t.maxRetryCount || 3})`;
+    const alreadyInQueue = (t.retryCount || 0) > 0 || (t.histories && t.histories.length > 0);
+    if (alreadyInQueue) {
+      // 重试退避期：任务已由延时队列托管，3->4 已完成，节点 4 呼吸闪烁 + 4->5 等待拉起流光
+      document.getElementById('ef-45').setAttribute('marker-end', 'url(#arr-amber)');
+      document.getElementById('ef-45').classList.add('active-amber');
+      setNode('4', 'state-warn', `延时 MQ 托管倒计时 (${t.retryCount}/${t.maxRetryCount || 3})`, '⏳ IN MQ QUEUE', '#fbbf24');
+    } else {
+      // 首次入队：突出展示 3.MySQL -> 4.延时队列 投递过程
+      document.getElementById('ef-34').classList.add('active-amber');
+      setNode('4', 'state-warn', `已入延时队列等待首次调度 (0/${t.maxRetryCount || 3})`, '⏳ WAITING', '#fbbf24');
+    }
+    setNode('5', 'state-dim', '等待延时到期后拉起', 'QUEUED', '#64748b');
+    setNode('6r', 'state-dim', '等待最终闭环', 'PENDING', '#64748b');
+    showModalCountdown(t.nextRetryTime);
+  }
+}
+
+function showModalCountdown(nextTimeMs) {
+  const box = document.getElementById('mCountdownBox');
+  const val = document.getElementById('mCountdownVal');
+  if (!nextTimeMs) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  if (countdownTimer) clearInterval(countdownTimer);
+  const update = () => {
+    const diff = Math.max(0, (nextTimeMs - Date.now()) / 1000);
+    val.textContent = diff > 0 ? diff.toFixed(1) + ' 秒' : '正在唤醒调度...';
+  };
+  update();
+  countdownTimer = setInterval(update, 200);
+}
+function hideModalCountdown() {
+  document.getElementById('mCountdownBox').style.display = 'none';
+  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+}
+
+function renderMyTasks() {
+  const tbody = document.getElementById('myTasksTbody');
+  document.getElementById('taskCountLabel').textContent = `${myTasks.length} 个任务`;
+  if (myTasks.length === 0) return;
+
+  tbody.innerHTML = myTasks.map(t => {
+    let badge = `<span class="status-chip chip-wait">⏳ ${t.taskStatus}</span>`;
+    if (t.taskStatus === 'SUCCESS') badge = `<span class="status-chip chip-ok">● SUCCESS</span>`;
+    else if (t.taskStatus === 'FAILED') badge = `<span class="status-chip chip-fail">🚨 FAILED(死信)</span>`;
+    else if (t.taskStatus === 'EXECUTING') badge = `<span class="status-chip chip-exec">🔄 EXECUTING</span>`;
+
+    const dbRetryTxt = t.inDb ? `${t.retryCount || 0} / ${t.maxRetryCount || 3}` : '0 (未入库)';
+    const adminCell = t.inDb
+      ? `<a class="btn-xs" href="${adminBaseUrl}/#/task-monitor?idempotentKey=${encodeURIComponent(t.transId)}" target="_blank" onclick="event.stopPropagation()">去 Admin 查看</a>`
+      : `<span style="color:var(--emerald);font-size:11px;">本地恢复 · 0写库</span>`;
+
+    return `<tr class="clickable" onclick="openModalById('${t.transId}')">
+      <td style="color:var(--blue);font-weight:700;">${t.transId}</td>
+      <td>${t.scene}</td>
+      <td style="color:var(--text-sub);">${t.strategy}</td>
+      <td>${t.externalCallCount || 1} 次</td>
+      <td>${dbRetryTxt}</td>
+      <td>${badge}</td>
+      <td style="display:flex;gap:6px;align-items:center;">
+        <button class="btn-xs" onclick="event.stopPropagation(); openModalById('${t.transId}')">🧭 查看链路</button>
+        ${adminCell}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function openModalById(transId) {
+  const t = myTasks.find(x => x.transId === transId);
+  if (t) openModalForTask(t);
+}
+
+initMeta();
 connectSSE();
+updateDeckHint();
 </script>
 </body>
 </html>

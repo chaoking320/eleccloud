@@ -39,6 +39,17 @@ public class RetryableTaskAspect {
 
     public static final ThreadLocal<Boolean> IN_RETRY_CONTEXT = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
+    public static final ThreadLocal<StrategyOverride> STRATEGY_OVERRIDE = new ThreadLocal<>();
+
+    public static class StrategyOverride {
+        public final Integer maxRetryCount;
+        public final String retryIntervals;
+        public StrategyOverride(Integer maxRetryCount, String retryIntervals) {
+            this.maxRetryCount = maxRetryCount;
+            this.retryIntervals = retryIntervals;
+        }
+    }
+
     private static final ExpressionParser SPEL_PARSER = new SpelExpressionParser();
 
     @Autowired
@@ -441,6 +452,17 @@ public class RetryableTaskAspect {
         // retryIntervals：注解非空时取注解值
         if (!retryableTask.retryIntervals().isEmpty()) {
             request.setRetryIntervals(retryableTask.retryIntervals());
+        }
+
+        // Demo / 运行期 ThreadLocal 临时策略覆盖（仅影响当前请求上下文）
+        StrategyOverride ov = STRATEGY_OVERRIDE.get();
+        if (ov != null) {
+            if (ov.maxRetryCount != null && ov.maxRetryCount > 0) {
+                request.setMaxRetryCount(ov.maxRetryCount);
+            }
+            if (ov.retryIntervals != null && !ov.retryIntervals.isEmpty()) {
+                request.setRetryIntervals(ov.retryIntervals);
+            }
         }
 
         // backoffStrategy：仅当注解非 CUSTOM 时显式设置（CUSTOM 是注解默认，和 SDK 默认相同，留 null 由下层决定）

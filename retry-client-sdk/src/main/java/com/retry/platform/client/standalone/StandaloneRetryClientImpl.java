@@ -220,8 +220,15 @@ public class StandaloneRetryClientImpl implements RetryClient {
     @Override
     public void markFailed(String taskId, String reason) {
         try {
-            taskMapper.updateStatus(taskId, "FAILED");
-            log.warn("[Standalone] markFailed: taskId={}, reason={}", taskId, reason);
+            RetryTaskDTO task = taskMapper.selectByTaskId(taskId);
+            if (task != null) {
+                taskMapper.insertFailedTask(task, reason);
+                taskMapper.deleteByTaskId(taskId);
+                log.warn("[Standalone] Moved failed task to failed_task: taskId={}, retryCount={}/{}, reason={}",
+                        taskId, task.getRetryCount(), task.getMaxRetryCount(), reason);
+            } else {
+                log.warn("[Standalone] markFailed: task not found in retry_task, taskId={}", taskId);
+            }
         } catch (Exception e) {
             log.error("[Standalone] Failed to markFailed: taskId={}", taskId, e);
         }

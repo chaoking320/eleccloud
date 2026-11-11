@@ -4,6 +4,7 @@ import com.retry.platform.client.annotation.RetryableTask;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -15,7 +16,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Service
 public class TwoTierBusinessService {
 
-    private final AtomicInteger attemptCounter = new AtomicInteger(0);
+    /**
+     * 按 msgId 独立统计尝试次数，避免多用户并发触发时计数器互相干扰
+     */
+    private final ConcurrentHashMap<String, AtomicInteger> attemptCounters = new ConcurrentHashMap<>();
 
     /**
      * 发送短信通知（双层重试模式）
@@ -31,10 +35,15 @@ public class TwoTierBusinessService {
             idempotentKey = "#msgId",
             localRetryTimes = 2,
             localIntervalMs = 200,
+            maxRetryCount = 3,
+            retryIntervals = "5s,8s,12s",
             throwException = true
     )
     public String sendSms(String msgId, String phone, String content, int targetFailTimes) {
-        int attempt = attemptCounter.incrementAndGet();
+        if (attemptCounters.size() > 1000) {
+            attemptCounters.clear();
+        }
+        int attempt = attemptCounters.computeIfAbsent(msgId, k -> new AtomicInteger(0)).incrementAndGet();
         log.info("[TwoTier] 尝试发送短信, msgId={}, attempt={}, targetFailTimes={}", msgId, attempt, targetFailTimes);
 
         if (attempt <= targetFailTimes) {
@@ -45,11 +54,12 @@ public class TwoTierBusinessService {
         return "SMS_SENT_OK";
     }
 
-    public int getAttempts() {
-        return attemptCounter.get();
+    public int getAttempts(String msgId) {
+        AtomicInteger c = attemptCounters.get(msgId);
+        return c != null ? c.get() : 0;
     }
 
-    public void resetCounter() {
-        attemptCounter.set(0);
+    public void resetCounter(String msgId) {
+        attemptCounters.remove(msgId);
     }
 }

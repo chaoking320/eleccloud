@@ -49,6 +49,26 @@ public class AuthController {
     @Value("${retry.admin.security.password:admin123}")
     private String adminPassword;
 
+    @Value("${retry.admin.auth.enabled:true}")
+    private boolean authEnabled;
+
+    @Value("${retry.admin.demo-readonly:false}")
+    private boolean demoReadonly;
+
+    @Value("${retry.admin.demo-url:}")
+    private String demoUrl;
+
+    @GetMapping("/status")
+    public Result<Map<String, Object>> authStatus() {
+        Map<String, Object> data = new HashMap<>();
+        data.put("authEnabled", authEnabled);
+        data.put("demoReadonly", demoReadonly);
+        if (demoUrl != null && !demoUrl.isBlank()) {
+            data.put("demoUrl", demoUrl.trim());
+        }
+        return Result.success(data);
+    }
+
     public static boolean isValidToken(String token) {
         if (token == null || token.isBlank()) {
             return false;
@@ -128,13 +148,23 @@ public class AuthController {
      */
     @GetMapping("/user-info")
     public Result<Map<String, Object>> getUserInfo(@RequestHeader(value = "Authorization", required = false) String authHeader) {
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            return Result.error("未提供有效凭据，请重新登录");
+        String username = null;
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7).trim();
+            username = getUsernameByToken(token);
         }
-        String token = authHeader.substring(7).trim();
-        String username = getUsernameByToken(token);
         if (username == null) {
-            return Result.error("登录状态已过期，请重新登录");
+            if (!authEnabled) {
+                Map<String, Object> guest = new HashMap<>();
+                guest.put("username", "guest");
+                guest.put("name", "在线体验访客");
+                guest.put("role", "guest");
+                guest.put("roles", Collections.singletonList("guest"));
+                guest.put("permissions", Collections.singletonList("retry:view"));
+                guest.put("avatar", "https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png");
+                return Result.success(guest);
+            }
+            return Result.error(authHeader == null ? "未提供有效凭据，请重新登录" : "登录状态已过期，请重新登录");
         }
 
         Map<String, Object> userInfo = new HashMap<>();

@@ -32,10 +32,22 @@
 </p>
 
 <p align="center">
+  <a href="https://retry.demo.shanyiai.site/" target="_blank">
+    <img src="https://img.shields.io/badge/⚡_Live_Sandbox-Real_MySQL_%2B_Redis_Retry-10b981?style=for-the-badge" alt="ElecCloud Live Sandbox" />
+  </a>
+  &nbsp;
+  <a href="https://retry-admin.demo.shanyiai.site/" target="_blank">
+    <img src="https://img.shields.io/badge/🎛️_Live_Admin-Task_Tracking_Console-38bdf8?style=for-the-badge" alt="ElecCloud Live Admin" />
+  </a>
+  &nbsp;
   <a href="https://htmlpreview.github.io/?https://github.com/chaoking320/eleccloud/blob/main/docs/simulation.html">
-    <img src="https://img.shields.io/badge/🎮_Live_Interactive_Demo-Quantum%E2%9F%B7Resilience_Simulator-blueviolet?style=for-the-badge" alt="Live Demo" />
+    <img src="https://img.shields.io/badge/🎮_Simulator-Quantum%E2%9F%B7Resilience-blueviolet?style=for-the-badge" alt="Simulator" />
   </a>
 </p>
+
+> 🌐 **Online Experience (Real Production Stack)**:
+> - **Interactive Retry Workbench**: https://retry.demo.shanyiai.site/
+> - **ElecCloud Admin Console (Task Monitoring & Manual Retry)**: https://retry-admin.demo.shanyiai.site/
 
 > **Why the name ElecCloud (Electron Cloud)?**
 >

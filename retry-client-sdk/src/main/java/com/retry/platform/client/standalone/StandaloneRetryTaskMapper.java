@@ -76,4 +76,14 @@ public interface StandaloneRetryTaskMapper {
      * @param taskId 任务ID
      */
     int touchHeartbeat(@Param("taskId") String taskId);
+
+    /**
+     * 归档失败任务到 failed_task 死信表
+     */
+    int insertFailedTask(@Param("task") RetryTaskDTO task, @Param("failReason") String failReason);
+
+    /**
+     * 从活跃 retry_task 表移除已归档任务
+     */
+    int deleteByTaskId(@Param("taskId") String taskId);
 }

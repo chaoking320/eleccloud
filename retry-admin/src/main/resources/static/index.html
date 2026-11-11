@@ -2,13 +2,37 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>重试平台管理后台</title>
+    <script>
+      try {
+        if (!localStorage.getItem('eleccloud_token')) {
+          var xhr = new XMLHttpRequest();
+          xhr.open('GET', '/api/auth/status', false);
+          xhr.send(null);
+          if (xhr.status === 200) {
+            var res = JSON.parse(xhr.responseText);
+            if (res && res.data && res.data.demoUrl) {
+              window.__EC_DEMO_URL__ = res.data.demoUrl;
+            }
+            if (res && res.data && res.data.authEnabled === false) {
+              localStorage.setItem('eleccloud_token', 'demo-guest-token');
+              localStorage.setItem('eleccloud_user', JSON.stringify({
+                username: 'guest',
+                name: '在线体验访客',
+                role: 'guest'
+              }));
+            }
+          }
+        }
+      } catch (e) {}
+    </script>
     <script type="module" crossorigin src="/assets/index-C77KZ70A.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-D7KwXTPq.css">
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"></div>
+
   </body>
 </html>

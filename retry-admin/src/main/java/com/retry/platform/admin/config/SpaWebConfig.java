@@ -50,6 +50,7 @@ public class SpaWebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/api/**")
                 .excludePathPatterns(
                         "/api/auth/login",
+                        "/api/auth/status",
                         "/actuator/health",
                         "/actuator/info",
                         "/error",

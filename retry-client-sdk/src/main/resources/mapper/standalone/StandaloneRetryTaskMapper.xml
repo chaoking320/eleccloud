@@ -139,4 +139,22 @@
           AND UNIX_TIMESTAMP(update_time) * 1000 &lt; #{timeoutMillis}
     </update>
 
+    <insert id="insertFailedTask">
+        INSERT INTO failed_task (
+            task_id, scene_type, idempotent_key, method_class, method_name,
+            method_params, retry_count, fail_reason, create_time, fail_time
+        ) VALUES (
+            #{task.taskId}, #{task.sceneType}, #{task.idempotentKey}, #{task.methodClass}, #{task.methodName},
+            #{task.methodParams}, #{task.retryCount}, #{failReason}, COALESCE(#{task.createTime}, NOW()), NOW()
+        )
+        ON DUPLICATE KEY UPDATE
+            retry_count = VALUES(retry_count),
+            fail_reason = VALUES(fail_reason),
+            fail_time   = NOW()
+    </insert>
+
+    <delete id="deleteByTaskId">
+        DELETE FROM retry_task WHERE task_id = #{taskId}
+    </delete>
+
 </mapper>

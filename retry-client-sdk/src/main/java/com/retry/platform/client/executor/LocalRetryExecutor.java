@@ -415,6 +415,7 @@ public class LocalRetryExecutor {
             if (elapsedMs >= maxRetryDuration * 1000L) {
                 log.warn("[LocalRetryExecutor] Exceeded max retry duration ({}ms >= {}s). Marking FAILED. taskId={}",
                         elapsedMs, maxRetryDuration, taskId);
+                updateRetryCountAndStatus(taskId, currentCount, "FAILED");
                 markFailed(taskId, "Exceeded max retry duration limit (" + maxRetryDuration + "s)");
                 return;
             }
@@ -423,8 +424,9 @@ public class LocalRetryExecutor {
         // 1. 重试上限拦截：超出最大次数直接标记终态 FAILED
         Integer maxRetryCount = payload.getMaxRetryCount();
         if (maxRetryCount != null && maxRetryCount > 0 && currentCount >= maxRetryCount) {
-            log.warn("[LocalRetryExecutor] Reached max retry count ({}/{}). Marking FAILED. taskId={}", 
+            log.warn("[LocalRetryExecutor] Reached max retry count ({}/{}). Marking FAILED. taskId={}",
                     currentCount, maxRetryCount, taskId);
+            updateRetryCountAndStatus(taskId, currentCount, "FAILED");
             markFailed(taskId, "Exceeded max retry count limit");
             return;
         }

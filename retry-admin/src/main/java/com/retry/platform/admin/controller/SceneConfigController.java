@@ -17,6 +17,9 @@ public class SceneConfigController {
     @Autowired
     private SceneConfigService sceneConfigService;
 
+    @org.springframework.beans.factory.annotation.Value("${retry.admin.demo-readonly:false}")
+    private boolean demoReadonly;
+
     /**
      * 获取场景配置列表
      */
@@ -51,6 +54,9 @@ public class SceneConfigController {
      */
     @PostMapping
     public Result<Long> createScene(@RequestBody SceneConfig sceneConfig) {
+        if (demoReadonly) {
+            return Result.error("🔒 演示环境安全锁定：预设重试策略不可修改或删除，避免影响其他访客测试！");
+        }
         try {
             // 验证场景类型是否已存在
             SceneConfig existingScene = sceneConfigService.getSceneConfigByType(sceneConfig.getSceneType());
@@ -93,6 +99,9 @@ public class SceneConfigController {
      */
     @PutMapping("/{id}")
     public Result<Void> updateScene(@PathVariable Long id, @RequestBody SceneConfig sceneConfig) {
+        if (demoReadonly) {
+            return Result.error("🔒 演示环境安全锁定：预设重试策略不可修改或删除，避免影响其他访客测试！");
+        }
         try {
             SceneConfig existingScene = sceneConfigService.getSceneConfigById(id);
             if (existingScene == null) {
@@ -147,6 +156,9 @@ public class SceneConfigController {
      */
     @DeleteMapping("/{id}")
     public Result<Void> deleteScene(@PathVariable Long id) {
+        if (demoReadonly) {
+            return Result.error("🔒 演示环境安全锁定：预设重试策略不可修改或删除，避免影响其他访客测试！");
+        }
         try {
             SceneConfig existingScene = sceneConfigService.getSceneConfigById(id);
             if (existingScene == null) {
